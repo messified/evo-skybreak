@@ -3,25 +3,32 @@ import {createRenderer} from './render.js';
 import {launchCost,jumpCost} from './layout.js';
 import {createRadar} from './radar.js';
 import {startStick,steer} from './thumb.js';
+import {startSwipe,trackSwipe} from './swipe.js';
 import {createRescue} from './rescue.js';
+import {createTuner} from './tuning.js';
+import {notes,frequency} from './tones.js';
 const $=id=>document.getElementById(id);
 const {sin,min,max,PI}=Math;
+let lastNote=-1,bladeTip=false;
 let mode='home',display,finish=0,tipTime=0,last=0,armorTip=0;
 const island='Level 1 · Spark Island',relay='Level 2 · Sky Relay';
 const world=createWorld((kind,origin)=>{
  display?.event(kind,origin);effect(kind);
- if(kind==='equip')hint('Jetpack on! Charge it with gold rings.',2.7,island);
+ if(kind==='slash')bladeTip=true;
+ if(kind==='tune'){beginTuning();return}
+ if(kind==='note')playPitch(state.tuned-1,0,state.tuned!==5&&state.tuned!==12);
+ if(kind==='equip')hint('Jetpack on! Collect 8 gold rings.',2.45,island);
  if(kind==='destroy'&&state.kills===1)armorTip=state.time+3;
  if(kind==='jumpready')hint('Jet jump unlocked! '+(touch()?'Tap the arrows.':'Press Space.'),2.2);
  if(kind==='power')hint('Shield up! Faster blasts!',1.6);
  if(kind==='ready')hint('Jetpack charged! Run to the blue pad.',3.1,island);
- if(kind==='jetpack')hint('Fly through 6 blue rings to power the beacon!',3.1,relay);
- if(kind==='gate'&&state.passed===state.gates.length)hint('Fly through gold to relight the beacon!',Infinity,relay);
- if(kind==='hurt'&&!state.player.jetpack&&!state.jetpack.active)hint('Hold '+(touch()?'⚡':'F')+' to blast aliens!',1.65);
+ if(kind==='jetpack')hint('Each blue ring plays the next note!',3.1,relay);
+ if(kind==='gate'&&state.passed===state.gates.length)hint('Fly through gold to tune the final B!',Infinity,relay);
+ if(kind==='hurt'&&!state.player.jetpack&&!state.jetpack.active)hint(touch()?'Swipe from ⚡ to swing your sword!':'Press E for a sword strike!',2.2);
  if(kind==='charged')hint(touch()?'Tap Super Blast when you’re ready!':'Press Q to unleash Super Blast!',2.45,'Armor charged');
  if(kind==='super')hint('Super Blast!',.86);
- if(kind==='won'||kind==='lost'){rescue.forget();finish=kind==='won'?2.65:.7;hint('',0)}
-});
+ if(kind==='won'||kind==='lost'){rescue.forget();finish=kind==='won'?4.8:.7;hint('',0)}
+},{manualTuning:true});
 const state=world.state;
 const rescue=createRescue();
 const touch=()=>document.body.classList.contains('touch');
@@ -74,6 +81,33 @@ function tone(a,b,life,gain=.07,type='sine',offset=0){
  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(gain,t+.009);g.gain.exponentialRampToValueAtTime(.0001,t+life);
  osc.connect(g);g.connect(ctx.destination);osc.start(t);osc.stop(t+life+.01)
 }
+// Bend one voice as the thumb moves instead of stacking oscillators.
+let tuningVoice;
+function stopPitch(){
+ if(!tuningVoice)return;
+ const {osc,gain}=tuningVoice,now=ctx.currentTime;
+ gain.gain.cancelScheduledValues(now);gain.gain.setTargetAtTime(.0001,now,.028);
+ osc.stop(now+.16);tuningVoice=null
+}
+function playPitch(index,cents=0,resolve=false){
+ if(!enabled||document.hidden)return;
+ try{ctx??=new (window.AudioContext||window.webkitAudioContext)();ctx.resume().catch(()=>{})}catch{return}
+ const f=frequency(index)*2**(cents/1200),now=ctx.currentTime;
+ if(!cents){
+  stopPitch();
+  // Automatic locks bend up slightly, then settle on the exact note.
+  if(resolve)tone(f*2**(-.65/12),f,.13,.09);
+  tone(f,f,.87,.18,'sine',resolve ? .084 : 0);tone(2*f,2*f,.43,.047,'sine',resolve ? .084 : 0);return
+ }
+ if(!tuningVoice){
+  const osc=ctx.createOscillator(),gain=ctx.createGain();
+  osc.frequency.value=f;gain.gain.value=.0001;
+  osc.connect(gain);gain.connect(ctx.destination);osc.start();tuningVoice={osc,gain}
+ }
+ const {osc,gain}=tuningVoice;
+ osc.frequency.setTargetAtTime(f,now,.018);gain.gain.cancelScheduledValues(now);
+ gain.gain.setTargetAtTime(.14,now,.009);gain.gain.setTargetAtTime(.0001,now+.18,.1)
+}
 function effect(kind){
  switch(kind){
  case 'step':{
@@ -83,6 +117,8 @@ function effect(kind){
   tone(left?490:415,137,.038,.012*p.move,'triangle',.009);break
  }
  case 'jump':tone(240,790,.24,.08,'triangle');break;
+ case 'slash':tone(910,93,.27,.07,'triangle');tone(2050,160,.18,.023,'sine',.07);break;
+ case 'slice':tone(1720,1060,.27,.048,'sine');tone(3100,2420,.19,.017);break;
  case 'jetjump':tone(65,340,.39,.17,'triangle');tone(155,940,.31,.024,'sawtooth');break;
  case 'equip':tone(90,520,.22,.09,'triangle');tone(182,78,.17,.15,'triangle',.13);break;
  case 'land':tone(130,52,.13,.08,'triangle');break;
@@ -92,14 +128,14 @@ function effect(kind){
  case 'destroy':tone(238,29,.37,.18,'triangle');tone(98,32,.34,.14);tone(340,510+state.player.armor*160,.32,.073,'sine',.13);break;
  case 'charged':tone(155,1530,.72,.095,'triangle');tone(860,2120,.4,.047,'sine',.37);break;
  case 'super':tone(85,1390,.13,.065,'sawtooth');tone(221,27,.88,.33,'sine',.075);tone(104,26,1.08,.2,'triangle',.14);tone(1630,46,.72,.054,'sawtooth',.09);break;
- case 'pickup':tone(1010,1100,.15,.115);tone(1550,1600,.27,.08,'sine',.063);break;
+ case 'pickup':tone(1010,1100,.12,.04);break;
  case 'power':tone(207,1840,.66,.1,'triangle');tone(780,1950,.63,.072,'sine',.11);break;
  case 'ready':tone(370,800,.3,.11,'triangle');tone(610,1320,.47,.11,'sine',.14);break;
  case 'jetpack':tone(85,635,1.43,.21,'triangle');tone(47,176,1.12,.12,'sine');tone(415,2060,.91,.046,'sawtooth',.1);break;
  case 'boost':tone(150,990,.49,.12,'triangle');tone(102,46,.65,.15);break;
- case 'gate':tone(370,1220,.22,.085,'triangle');tone(1160,1640,.24,.064,'sine',.07);tone(88,280,.45,.12,'triangle');break;
+ case 'gate':tone(88,280,.21,.055,'triangle');break;
  case 'hurt':tone(173,55,.38,.097,'sawtooth');break;
- case 'won':tone(270,1650,.76,.12,'triangle');tone(800,2330,1.05,.09,'sine',.27);break;
+ case 'won':tone(112,38,.94,.19,'sine',.65);break;
  case 'lost':tone(320,50,.77,.09,'triangle')
  }
 }
@@ -115,6 +151,14 @@ function cancelBlur(){
  if(blurTimer){clearTimeout(blurTimer);blurTimer=0}
 }
 let stick=null,x=0,z=0,jump=false,fire=false,superQueued=false;
+let slash=0;
+function flick(owner,e){
+ if(!owner?.swipe)return;
+ const cut=trackSwipe(owner.swipe,e);
+ if(!cut)return;
+ owner.swung=true;
+ if(state.player.slash<.15)slash=cut
+}
 function queueSuper(){
  if(mode==='play'&&!state.done&&state.player.armor===5&&!state.shock)superQueued=true
 }
@@ -126,6 +170,7 @@ function clear(){
  cancelBlur();
  for(const [id,{node}] of owners)if(node.hasPointerCapture(id))node.releasePointerCapture(id);
  owners.clear();
+ slash=0;
  rest();keys.clear();blasts.clear();jumps.clear();jump=fire=superQueued=false;
  state.player.jumpBuffer=0;
  for(const id of ['attack','jump'])$(id).classList.remove('down')
@@ -134,6 +179,7 @@ function move(e){
  if(!owners.has(e.pointerId))return;
  cancelBlur();
  if(e.pointerType==='mouse'&&!e.buttons){release(e);return}
+ flick(owners.get(e.pointerId),e);
  if(stick?.id!==e.pointerId)return;
  ({x,z}=steer(stick,e,innerWidth,innerHeight));
  knob.style.transform='translate('+x*stick.travel+'px,'+z*stick.travel+'px)'
@@ -158,12 +204,19 @@ function press(e){
   move(e)
  }else if(node===$('jump')){
   jump=true;jumps.add(id);node.classList.add('down')
- }else{fire=true;blasts.add(id);$('attack').classList.add('down')}
+ }else{
+  // Let a flick draw the blade before a shot can steal the target.
+  const owner=owners.get(id);
+  owner.swipe=startSwipe(e,min(innerWidth,innerHeight));owner.fireAt=performance.now()+118;
+  blasts.add(id);$('attack').classList.add('down')
+ }
 }
 function release(e){
  const id=e.pointerId,owner=owners.get(id);
  if(!owner)return;
  if(e.type==='lostpointercapture'&&e.target!==owner.node)return;
+ if(e.type==='pointerup')flick(owner,e);
+ if(owner.swipe&&!owner.swung&&!owner.held&&(e.type==='pointerup'||e.type==='touchend'))fire=true;
  owners.delete(id);
  const cancelled=e.type==='pointercancel'||e.type==='touchcancel';
  if(stick?.id===id)rest();
@@ -198,7 +251,8 @@ window.addEventListener('touchend',endTouches,true);
 window.addEventListener('touchcancel',endTouches,true);
 const arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyA','KeyS','KeyD','KeyW','Space','KeyJ','KeyF','KeyK','KeyI','KeyL'];
 window.addEventListener('keydown',e=>{
- if(e.metaKey||e.altKey||e.ctrlKey)return;
+ if(e.metaKey||e.altKey||e.ctrlKey||mode==='tune')return;
+ if(e.code==='Escape'&&$('dialog').classList.contains('artifact')&&!$('shade').hidden){$('back').click();return}
  if(e.code==='Escape'||(e.code==='KeyP'&&mode!=='home')){
   if(e.repeat)return;
   if(mode==='play')pause();
@@ -208,6 +262,9 @@ window.addEventListener('keydown',e=>{
  }
  if(mode==='home'&&$('shade').hidden&&e.code==='Enter'&&e.target===document.body&&!e.repeat){$('launch').click();return}
  if(mode==='play'&&e.code==='KeyQ'){e.preventDefault();if(!e.repeat)queueSuper();return}
+ if(mode==='play'&&e.code==='KeyE'){
+  e.preventDefault();if(!e.repeat&&state.player.slash<.15)slash=-state.player.slashDir;return
+ }
  if(mode!=='play'||!arrows.includes(e.code))return;
  e.preventDefault();keys.add(e.code);
  if(!e.repeat&&(e.code==='Space'||(!lefty&&e.code==='KeyJ')))jump=true;
@@ -217,7 +274,8 @@ window.addEventListener('keyup',e=>keys.delete(e.code));
 // Browser chrome can briefly take focus during a long drag. Never simulate
 // a pause-button press for that. Pause immediately on a real app switch.
 function interrupt(){
- if(mode==='play'||mode==='pause')rescue.save(state);
+ if(mode==='play'||mode==='pause'||mode==='tune')rescue.save(state);
+ if(mode==='tune')pause(true,false)
  clear();pause();music.pause();setThrust(0)
 }
 window.addEventListener('blur',()=>{
@@ -244,7 +302,21 @@ const radar=createRadar();
 function disk(x,z,r,c){map.beginPath();map.arc(x,z,r,0,PI*2);map.fillStyle=c;map.fill()}
 function hud(){
  const p=state.player,s=4.6;
- if(enabled&&!document.hidden)setThrust(state.done?0:p.thrust);
+ if(state.tuned!==lastNote){
+  lastNote=state.tuned;
+  const dial=$('pitch');
+  dial.firstElementChild.textContent=notes[max(0,lastNote-1)];
+  dial.lastElementChild.textContent=lastNote+'/12';
+  dial.setAttribute('aria-label',lastNote+' of 12 notes tuned');
+  if(lastNote&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+   dial.animate([{transform:'scale(1.19)',background:'#2a8fd8'},{transform:'scale(1)'}],{duration:480})
+ }
+ document.body.toggleAttribute('data-cut',p.slash>0);
+ document.body.toggleAttribute('data-win',state.done==='won');
+ if(!bladeTip&&state.points>0&&state.time>tipTime&&!p.jetpack&&!state.done){
+  hint(touch()?'Swipe from ⚡ to swing your sword!':'Press E to swing your sword!',2.3,'Close combat');bladeTip=true
+ }
+ if(enabled&&mode==='play'&&!document.hidden)setThrust(state.done?0:p.thrust);
  document.body.classList.toggle('flying',p.jetpack);
  const action=p.jetpack?'Boost':state.points>=jumpCost?'Jet jump':'Jump';
  if($('jumpText').textContent!==action){$('jump').setAttribute('aria-label',action);$('jumpText').textContent=action}
@@ -280,6 +352,12 @@ function hud(){
  if($('skyCount').textContent!==''+state.passed)$('skyCount').textContent=state.passed;
  map.setTransform(1,0,0,1,135,135);map.clearRect(-135,-135,270,270);
  radar(map,p,s);
+ for(let i=0;i<12;i++){
+  const angle=i*PI/6+PI/2;
+  map.beginPath();map.arc(0,0,127,angle-.229,angle+.229);
+  map.strokeStyle=i<state.tuned?'#ffdb42':i===state.tuned?'#6bffff':'#334c74';
+  map.lineWidth=9;map.stroke()
+ }
  if(p.jetpack){
   // Show the full slalom on the flight map and brighten the next hoop.
   const mx=x=>x*4.2,mz=z=>(z+51)*2.1;
@@ -316,20 +394,39 @@ function hud(){
 }
 function hint(message,duration,chapter=''){$('chapter').textContent=chapter;$('tip').textContent=message;tipTime=state.time+duration}
 function setMode(next){
- clear();mode=next;document.body.dataset.mode=mode;
+ clear();stopPitch();mode=next;document.body.dataset.mode=mode;
+ $('tuner').hidden=mode!=='tune';$('gameui').inert=mode==='tune';
  $('shade').hidden=true;$('tools').inert=false;$('home').inert=false;
  audio();
  if(mode==='play')$('view').focus({preventScroll:true})
+ if(mode==='home'){document.body.removeAttribute('data-win');document.body.removeAttribute('data-cut')}
 }
 function modal(tag,title,detail,label,action,restart=false){
+ $('keyInfo').hidden=$('inspect').hidden=mode!=='home'&&mode!=='pause';
+ $('dialog').classList.remove('artifact');
+ $('back').hidden=false;$('back').onclick=home;
  $('lefty').hidden=mode!=='home'&&mode!=='pause';
  $('kicker').textContent=tag;$('headline').textContent=title;$('details').innerHTML=detail;
  $('proceed').textContent=label;$('proceed').onclick=action;$('restart').hidden=!restart;
  $('tools').inert=true;$('home').inert=true;$('shade').hidden=false;$('proceed').focus({preventScroll:true})
 }
-const controls=()=>'<p>Move with the <b data-move>'+movementLabel()+'</b>. '+(touch()?'Tap the <b>arrows</b> to jump or boost. Hold <b>⚡</b> to fire.':'Press <b>Space</b> to jump or boost. Hold <b>F</b> or click to fire.')+'</p>';
+const controls=()=>'<p>Move with the <b data-move>'+movementLabel()+'</b>. '+(touch()?'Tap the <b>arrows</b> to jump or boost. Hold <b>⚡</b> to fire. Swipe from <b>⚡</b> to swing your sword.':'Press <b>Space</b> to jump or boost. Hold <b>F</b> to fire. Drag or press <b>E</b> to swing your sword.')+'</p>';
 const battle=()=>'<p>Beat <b>5 aliens</b> to charge your armor. '+(touch()?'Tap <b>Super Blast</b>':'Press <b>Q</b> for <b>Super Blast</b>')+' when you’re ready.</p>';
-const mission='<p>Get your jetpack with <b>1 gold ring</b>. Jet jump at <b>4</b>. At <b>8</b>, head to the <b>blue launch pad</b>.</p><p>Fly through <b>6 blue rings</b> and the last gold ring to light the sky beacon.</p>';
+const mission='<p>Grab <b>8 gold rings</b>. Tune <b>B♭</b> on the launch pad. Fly through <b>6 blue rings</b> and tune <b>B</b> at the last gold ring. All <b>12 notes</b> form the key to the universe.</p>';
+const showTuner=createTuner($('tuner'),{
+ sound:cents=>playPitch(state.tuning-1,cents),
+ complete(){
+  if(mode!=='tune'||!state.tuning)return;
+  setMode('play');world.lockTone();
+  display.draw(0);hud();last=performance.now()
+ },
+ back(){if(mode==='tune')pause(true,false)}
+});
+function beginTuning(){
+ setMode('tune');$('tools').inert=true;
+ showTuner(notes[state.tuning-1],state.tuning);
+ playPitch(state.tuning-1)
+}
 // Some embedded browsers leave the outer sheet in charge of system
 // gestures. Use native fullscreen when offered and otherwise stay inline.
 let gameFullscreen=false;
@@ -357,22 +454,22 @@ function home(){
 function play(){
  if(!display)return;
  rescue.forget();
- world.reset();display.reset();armorTip=finish=0;music.currentTime=0;setMode('play');expand();
- hint('The beacon’s out! Grab a ring to get your jetpack.',5,island);
+ world.reset();display.reset();bladeTip=false;armorTip=finish=0;music.currentTime=0;setMode('play');expand();
+ hint('Grab a ring for your jetpack and first note!',5,island);
  hud();display.draw(0);last=performance.now()
 }
-function pause(recovered=false){
- if((mode!=='play'&&!recovered)||state.done)return;
+function pause(reopen=false,welcome=reopen){
+ if((mode!=='play'&&!reopen)||state.done)return;
  setMode('pause');
- if(recovered){
+ if(welcome){
   const label=state.player.jetpack?relay:island;
   modal(label,'Welcome back','<p><b>'+state.points+'/20 gold rings</b> &nbsp;·&nbsp; '+state.kills+'/7 aliens</p><p>Pick up where you left off.</p>','Resume',resume,true);
   return
  }
- const guide=state.player.jetpack?'<p>Steer through <b>6 blue rings</b>, then the big <b>gold ring</b>. EVO handles the climb.</p>':state.jetpack.active?'<p>Run to the <b>blue launch pad</b>. The remaining gold rings will follow you into the sky.</p>':mission;
+ const guide=state.tuning?'<p>Resume to tune <b>'+notes[state.tuning-1]+'</b> and '+(state.tuning===5?'take off':'open the universe')+'.</p>':state.player.jetpack?'<p>Steer through <b>6 blue rings</b>, then the big <b>gold ring</b>. EVO handles the climb.</p>':state.jetpack.active?'<p>Run to the <b>blue launch pad</b>. The remaining gold rings will follow you into the sky.</p>':mission;
  modal(state.player.jetpack?relay:island,'Paused',guide+controls()+battle(),'Resume',resume,true)
 }
-function resume(){setMode('play');expand();last=performance.now()}
+function resume(){setMode('play');expand();last=performance.now();if(state.tuning)beginTuning()}
 function results(){
  const won=state.done==='won';
  setMode(state.done);
@@ -384,19 +481,51 @@ function results(){
  }catch{}
  const stats='<p><b>'+state.points+'/20 gold</b> &nbsp;·&nbsp; '+state.passed+'/6 blue &nbsp;·&nbsp; '+state.kills+'/7 aliens</p>';
  const perfect=state.points===20&&state.kills===7;
- modal(won?(record?'New best time':'Sky Relay complete'):'Shield down',won?(perfect?'Perfect clear!':'Beacon lit!'):'Try again!',stats+(won?'<p>Sky beacon restored in <b>'+seconds+' seconds</b></p>':'<p>Hold <b>'+(touch()?'⚡':'F')+'</b> for automatic fire.</p>'),won?'Play again':'Retry',play)
+ modal(won?(record?'New best time':'12 notes · Key complete'):'Shield down',won?'Universe unlocked!':'Try again!',stats+(won?'<p>'+(perfect?'Perfect clear! ':'')+'12/12 notes in <b>'+seconds+' seconds</b></p>':'<p>Hold <b>'+(touch()?'⚡':'F')+'</b> for automatic fire.</p>'),won?'Play again':'Retry',play)
 }
 $('launch').onclick=$('restart').onclick=play;$('back').onclick=home;$('pause').onclick=()=>pause();
 $('help').onclick=()=>modal('EVO  /  Skybreak','How to play',controls()+mission+battle(),'Play',play);
+function viewArtifact(key){
+ const paused=mode==='pause',recovered=$('headline').textContent==='Welcome back';
+ let reverse=false;
+ function showFace(){
+  $('kicker').textContent='Inscription '+(reverse?'II':'I')+' / II';
+  display.inspect($('bladeView'),reverse)
+ }
+ if(key){
+  const found=paused?state.tuned:0;
+  const buttons=notes.map((n,i)=>'<button class="pitchKey '+(i<found?'lit':'')+'" style="--a:'+(i*30+180)+'deg">'+n+'</button>').join('');
+  modal('The universe key','Circle of fifths','<div id="circle">'+buttons+'<strong>'+found+'/12</strong></div><p>Tap a note to hear it. Follow the circle clockwise from <b>F♯</b> at the bottom to <b>B</b>.</p>','Back',()=>{});
+  $('circle').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{playPitch(i);$('circle').querySelector('strong').textContent=notes[i]})
+ }else modal('','EVO’s sword','<canvas id="bladeView" width="1120" height="405" aria-label="A cipher engraved in the blade"></canvas><p>Two messages are carved into the blade. Their meaning is still a mystery.</p>','Turn over',()=>{reverse=!reverse;showFace()});
+ $('keyInfo').hidden=$('inspect').hidden=$('lefty').hidden=true;
+ $('dialog').classList.add('artifact');
+ const goBack=()=>{if(paused)pause(true,recovered);else $('help').onclick()};
+ $('back').onclick=goBack;
+ if(key){$('back').hidden=true;$('proceed').onclick=goBack}
+ else showFace()
+}
+$('inspect').onclick=()=>viewArtifact(false);
+$('keyInfo').onclick=()=>viewArtifact(true);
 function loop(now){
  requestAnimationFrame(loop);
  if(mode!=='play'||document.hidden)return;
  const dt=clamp((now-last)*.001,0,.09);last=now;
  if(!state.done){
-  const input={x:x+down('KeyD','ArrowRight','KeyL')-down('KeyA','ArrowLeft','KeyJ'),z:z+down('KeyS','ArrowDown','KeyK')-down('KeyW','ArrowUp','KeyI'),fire:fire||!!blasts.size||keys.has('KeyF')||(!lefty&&keys.has('KeyK')),jump};
+  for(const id of blasts){
+   const owner=owners.get(id);
+   if(!owner.swung&&now>=owner.fireAt)owner.held=fire=true
+  }
+  const input={x:x+down('KeyD','ArrowRight','KeyL')-down('KeyA','ArrowLeft','KeyJ'),z:z+down('KeyS','ArrowDown','KeyK')-down('KeyW','ArrowUp','KeyI'),fire:fire||keys.has('KeyF')||(!lefty&&keys.has('KeyK')),jump};
   const n=max(1,Math.ceil(dt*60));
   input.super=superQueued;
-  for(let i=0;i<n;i++){world.advance(dt/n,input);input.jump=input.super=false}
+  for(let i=0;i<n;i++){
+   const swing=state.player.slash;
+   input.slash=!!slash&&!swing;
+   if(input.slash){input.slashDir=slash;slash=0}
+   const speed=swing>.125&&swing<.355 ? .42 : swing>0 ? .74 : 1;
+   world.advance(speed*dt/n,input);input.jump=input.super=false
+  }
   jump=fire=superQueued=false
  }else{finish-=dt;if(finish<=0){results();return}}
  display.draw(dt);hud()

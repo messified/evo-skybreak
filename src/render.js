@@ -1,5 +1,8 @@
 import * as T from 'three';
 import {createHero} from './hero.js';
+import {createKey} from './key.js';
+import {createUniverse} from './universe.js';
+import {createSword} from './sword.js';
 import {createJetpack} from './jetpack.js';
 import {createAlien} from './aliens.js';
 import {createVista} from './vista.js';
@@ -37,6 +40,7 @@ export function createRenderer(canvas,state){
  const rim=new T.DirectionalLight(0x94edff,.85);rim.position.set(-6,3,-8);scene.add(rim);
  const skies=createSky(scene,cam),vista=createVista(scene),ground=createGround(scene,layout);
  const hero=createHero();scene.add(hero.root);
+ const sword=createSword(scene,hero);
  const castShadow=createSunShadow(scene,renderer,hero.root);
  const pack=createJetpack(),prop=createJetpack();
  hero.chest.add(pack.root);
@@ -128,6 +132,8 @@ export function createRenderer(canvas,state){
   bar.position.set(1.28*cos(a),0,1.28*sin(a));pad.add(bar);pillars.push(bar);
  }
  const goal=rings.at(-1).root;
+ const universe=createUniverse(scene,state.pickups.at(-1));
+ const finalKey=createKey(scene,state.pickups.at(-1));
  goal.scale.setScalar(2.75);
  const edge=new T.Mesh(new T.TorusGeometry(1.035,.017,6,64),basic(0xfff6a0));goal.add(edge);
  const sparks=new T.Group();goal.add(sparks);
@@ -225,13 +231,14 @@ export function createRenderer(canvas,state){
   const crossing=win&&!reduced.matches&&outro<.39;
   const glide=win&&!reduced.matches?1.88*(1-(1-clamp(outro/.61))**2):0;
   const x=p.x+(end.x-p.x)*glide,z=p.z+(end.z-p.z)*glide;
-  const cheer=win&&!crossing;
+  const cheer=win&&outro>1.96;
   goal.scale.setScalar(2.75*(1+.43*T.MathUtils.smoothstep(outro,.21,.39)));
   const reveal=reduced.matches?0:1-T.MathUtils.smoothstep(intro,.06,1);
-  const finish=reduced.matches?0:T.MathUtils.smoothstep(outro,.4,1.18);
-  hero.root.position.set(x,p.y,z);
+  const finish=reduced.matches?0:T.MathUtils.smoothstep(outro,1.78,3.15);
+  const approach=win?T.MathUtils.smoothstep(outro,0,.74)*(1-T.MathUtils.smoothstep(outro,1.7,2.58)):0;
+  hero.root.position.set(x-approach*.48,p.y-approach*.37,z);
   hero.root.rotation.order='YXZ';
-  hero.root.rotation.y=cheer?Math.atan2(sin(p.angle),cos(p.angle))*Math.exp(-max(0,outro-(reduced.matches?0:.39))*7):p.angle;
+  hero.root.rotation.y=cheer?Math.atan2(sin(p.angle),cos(p.angle))*Math.exp(-max(0,outro-1.96)*7):p.angle;
   hero.root.rotation.x=cheer?0:p.pitch;
   hero.root.rotation.z=cheer?0:p.bank;
   pack.root.visible=p.equipped;
@@ -260,8 +267,9 @@ export function createRenderer(canvas,state){
    }
   }
   sparks.rotation.z=t*.68;
-  const ready=p.move<.02&&!p.air&&!p.cool&&!state.points;
+  const ready=p.move<.02&&!p.air&&!p.cool&&!p.slash&&!state.points;
   hero.update(t,{...p,dt,reduced:reduced.matches,move:cheer?0:p.move,air:!cheer&&p.air,attack:p.cool>0&&!win?1-p.cool/p.period:0,hurt:p.hurt*2,victory:cheer,menu:!win&&ready});
+  sword.equip(t,p,!!state.done);
   shadowHero.visible=hypot(x,z)<25.8&&p.h<5;
   if(shadowHero.visible)shadowHero.move(x,z,max(.95,1.88-p.h*.26));
   castShadow(p,quality);
@@ -331,12 +339,36 @@ export function createRenderer(canvas,state){
    at.y+(6.35-3.79*zoom-1.91*high+look*.58*(1-high))*scale+cos(t*124)*shake-dip,
    at.z+(9.45-4.6*zoom-.82*high+.42*run)*scale);
   cam.lookAt(at.x+pan*(.68+.32*high),at.y+1.51-.29*zoom,at.z-(3.45+1.55*high-look*3.22)*(1-zoom));
-  cam.rotateZ(roll);cam.updateMatrixWorld();
-  course(t,reduced.matches);lighthouse(t,state,outro);shockwave(t,state,reduced.matches);
+  cam.rotateZ(roll);
+  if(win){
+   const k=reduced.matches?1:T.MathUtils.smoothstep(outro,.06,.73);
+   const distance=cam.aspect<.95?15:12.4;
+   cam.position.lerp(point.set(end.x+motion*.63*sin(outro*1.28),end.y+1.3,end.z-6+distance-finish*.87),k);
+   cam.lookAt(end.x,end.y+.32-.43*finish,end.z-6);
+  }
+  const strike=sword.closeUp(cam,p,!!state.done,reduced.matches);
+  cam.updateMatrixWorld();
+  finalKey(outro,reduced.matches);
+  universe(t,state.tuned,T.MathUtils.smoothstep(outro,.9,2.24),reduced.matches);
+  course(t,reduced.matches);lighthouse(t,state,0);shockwave(t,state,reduced.matches);
   skies(t,p,reduced.matches);vista(t,p,reduced.matches);ground(t,p,reduced.matches);direct(p);
-  lens.draw(scene,cam.position.distanceTo(point.set(x,p.y+1,z)),clamp(boostFov/6),high,impact*motion)
+  if(strike>.48)target.hidden=true;
+  lens.draw(scene,cam.position.distanceTo(point.set(x,p.y+1,z)),clamp(boostFov/6+1.6*strike*(1-strike)),high,impact*motion)
  }
- return {draw,reset(recovered=false){
+ // Render an enlarged view of the actual sword on demand. Reuse the
+ // game's WebGL context so phones don't need a second graphics buffer.
+ function inspect(canvas,reverse){
+  const camera=new T.OrthographicCamera(-1.12,1.12,.405,-.405,.1,10);
+  camera.position.z=4;
+  const gallery=new T.Scene(),model=sword.blade.clone();
+  gallery.background=new T.Color(0x061633);
+  model.rotation.set(0,reverse?PI:0,-PI/2,'ZYX');model.position.x=-.74;
+  gallery.add(model);
+  renderer.setRenderTarget(null);renderer.render(gallery,camera);
+  canvas.getContext('2d').drawImage(renderer.domElement,0,0,canvas.width,canvas.height);
+  draw(0)
+ }
+ return {draw,inspect,reset(recovered=false){
    detail.reset();
    for(const o of rings){o.caught=-1;o.root.scale.setScalar(1)}
    transfers.length=parts.length=0;shake=intro=outro=look=boostFov=attach=pan=run=roll=impact=0;snap=true;
@@ -348,6 +380,7 @@ export function createRenderer(canvas,state){
    }
    if(kind==='pickup'||kind==='gate')impact=.47;
    if(kind==='super'||kind==='jetpack')impact=1;
+   if(kind==='slice')impact=.85;
    if(kind==='gate'){
     for(let j=0;j<16;j++){
      const a=j*PI/8;
@@ -360,7 +393,7 @@ export function createRenderer(canvas,state){
     if(!reduced.matches)transfers.push({x:origin.x,y:origin.y,z:origin.z,time:elapsed,side:origin.id%2?1.4:-1.4})
    }
    if(kind==='super')shake=.28;
-   const n={won:135,blast:6,pickup:24,power:65,ready:36,jetpack:55,jetjump:22,equip:17,charged:29,super:68,boost:13,hit:12,destroy:33,land:8,hurt:15}[kind]||0;
-   if(n)burst(origin,kind,n);
+   const n={won:22,blast:6,pickup:24,power:65,ready:36,jetpack:55,jetjump:22,equip:17,charged:29,super:68,boost:13,hit:12,destroy:33,land:8,hurt:15}[kind]||0;
+   if(n)burst(origin,kind,kind==='pickup'&&origin.aerial?4:n);
  }}
 }

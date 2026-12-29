@@ -1,4 +1,5 @@
 import {enemies, rings, skyCourse, launchCost} from './layout.js';
+import {islandNotes,launchNote,challengeAt} from './tones.js';
 
 const key='skybreak-rescue-v1';
 const lifetime=30*60*1000;
@@ -23,6 +24,12 @@ function snapshot(s){
  if(p.jetpack){
   if(!p.air||s.points<launchCost||Math.abs(p.x)>15||!range(p.z,rings.at(-1)[1],0))return null;
  }else if(s.passed!==0||Math.hypot(p.x,p.z)>26)return null;
+ // Older saves predate the circle. Their gold and hoop counts determine
+ // exactly which notes have been earned, without replaying pickup events.
+ const tuned=p.jetpack?launchNote+s.passed:islandNotes(s.points);
+ const tuning=s.tuning===undefined?0:s.tuning;
+ if(s.tuned!==undefined&&s.tuned!==tuned)return null;
+ if(tuning!==0&&(tuning!==tuned+1||tuning!==challengeAt(s)))return null;
  for(const r of s.pickups){
   if(!position(r)||!flag(r.taken)||!flag(r.inSky??false))return null;
  }
@@ -33,7 +40,7 @@ function snapshot(s){
  }
  const {x,y,z,h,air,angle,hp,armor,power,flight,jetpack,jetJump}=p;
  return {
-  time:s.time,level:s.level,points:s.points,kills:s.kills,passed:s.passed,
+  time:s.time,level:s.level,points:s.points,kills:s.kills,passed:s.passed,tuned,tuning,
   player:{x,y,z,h,air,angle,hp,armor,power,flight,jetpack,jetJump},
   pickups:s.pickups.map(r=>({x:r.x,y:r.y,z:r.z,taken:r.taken,inSky:!!r.inSky})),
   aliens:s.aliens.map(e=>({x:e.x,y:e.y,z:e.z,ox:e.ox,oz:e.oz,oy:e.flying?e.oy:0,
@@ -64,11 +71,11 @@ export function createRescue(getStorage=()=>window.localStorage){
   }catch{}
   if(!run){forget();return false}
   // Preserve the object identities already held by the renderer.
-  const {time,level,kills,points,passed,player,pickups,aliens}=run;
-  Object.assign(state,{time,level,kills,points,passed,done:'',shock:null});
+  const {time,level,kills,points,passed,tuned,tuning,player,pickups,aliens}=run;
+  Object.assign(state,{time,level,kills,points,passed,tuned,tuning,done:'',shock:null});
   state.shots.length=0;
   Object.assign(state.player,player,{equipped:points>0,immune:1.5,vx:0,vy:0,vz:0,
-   jumpBuffer:0,boost:0,surge:0,hurt:0,cool:0,move:0,turn:0,start:0,aim:0,
+   jumpBuffer:0,slash:0,slashTarget:null,boost:0,surge:0,hurt:0,cool:0,move:0,turn:0,start:0,aim:0,
    bank:0,pitch:0,land:0,thrust:player.jetpack ? .4 : 0});
   state.jetpack.active=level===1&&points>=launchCost;
   state.gates.forEach((g,i)=>{g.taken=i<passed;g.stamp=0});

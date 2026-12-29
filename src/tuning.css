@@ -1,0 +1,102 @@
+.tuneStage{
+ position:fixed;inset:0;z-index:6;display:grid;place-items:center;
+ padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+ background:radial-gradient(ellipse,#0032637a,#010e30ca);backdrop-filter:blur(7px);
+ --orb:clamp(42px,8vmin,52px);--disc:clamp(96px,20vmin,128px)
+}
+.tunePanel{
+ width:min(100%,510px);max-height:100%;display:grid;gap:clamp(14px,2.8dvh,24px);
+ padding:clamp(19px,4.3vmin,34px) clamp(12px,5vw,36px);
+ text-align:center;border:2px solid #a0edffab;border-radius:28px;
+ background:radial-gradient(ellipse at 50% 30%,#166bad80,transparent 68%),linear-gradient(165deg,#13447d,#081e43 67%,#061735);
+ box-shadow:inset 0 2px 0 #c7fcff38,inset 0 -5px 0 #05173573,0 16px 50px #001132b3;
+ animation:in .22s ease-out
+}
+.tuneIndex{color:#88f7ff;font-size:clamp(12px,2vmin,15px);font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+.tuneIndex:before,.tuneIndex:after{content:"";display:inline-block;background:#ffd251;transform:rotate(45deg);width:.42em;height:.42em;vertical-align:.1em;margin:0 .68em}
+#tuneTitle{font-size:clamp(18px,5.55vw,32px);font-style:italic;text-transform:uppercase;font-weight:900;margin:.22em 0 0;line-height:1.07;text-shadow:0 3px 0 #00174066}
+.tuneDisplay{display:flex;align-items:center;justify-content:center;gap:9%;padding:12px 0}
+.tuneListen{
+ position:relative;isolation:isolate;flex-direction:column;border-radius:100%;
+ width:var(--disc);height:var(--disc);padding:0;line-height:1;
+ background:radial-gradient(circle at 50% 40%,#155ca7,#061e55 70%);
+ box-shadow:inset 0 1px 13px #33e8ff87,0 0 34px #11c0fc63;
+ border:2px solid #80efff
+}
+.tuneListen:before,.tuneListen:after{
+ content:"";position:absolute;inset:-10%;z-index:-1;border-radius:100%;
+ border:2px solid #ffdd5f;box-shadow:0 0 11px #ffab1a55,inset 0 0 8px #ffab1a38
+}
+.tuneListen:after{border-color:#8afaff;box-shadow:0 0 11px #17eaff8c;transform:translateX(var(--tuneOffset));transition:transform .07s}
+.tuneListen strong{font-size:calc(var(--disc)*.50);font-weight:900;letter-spacing:-.045em;text-shadow:0 3px 0 #02113c}
+.tuneListen small{font:400 .85em/1 "Times New Roman",serif;vertical-align:top;margin-left:.04em}
+.tuneListen span{display:flex;align-items:center;gap:.31em;color:#bdfaff;font-size:calc(var(--disc)*.134);margin-top:.28em}
+.tuneWave{display:flex;align-items:center;gap:4%;flex:1;max-width:106px;height:calc(var(--disc)*.44);pointer-events:none}
+.tuneWave:last-child{transform:scaleX(-1)}
+.tuneWave i{flex:1;min-height:3px;border-radius:8px;background:#72f9ff;box-shadow:0 0 10px #1de2ff80}
+.tuneWave i:nth-child(3n){background:#fff}
+.tuneDeck{min-width:0}
+#tuneHint{font-size:clamp(14px,3.85vw,19px);color:#ebf6ff}
+#tuneHint b{color:#76f6ff;font-weight:900}
+#tuneHint b:last-child{color:#ffdf69}
+.tuneControl{height:calc(var(--orb) + 24px);position:relative;margin:3px 0 0}
+.tuneRail{
+ height:10px;position:absolute;top:50%;left:calc(var(--orb)/2);right:calc(var(--orb)/2);transform:translateY(-50%);
+ border-radius:10px;background:linear-gradient(#0b78df,#5beaff 58%,#c2ffff);box-shadow:0 0 14px #26ddff85,0 0 0 4px #01152e
+}
+.tuneRail:before{content:"";position:absolute;inset:-8px 0;background:repeating-linear-gradient(90deg,#afeaff5c 0 2px,transparent 2px 5%)}
+.tuneMark,.tuneKnob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:100%;aspect-ratio:1}
+.tuneMark{
+ width:calc(var(--orb) + 12px);
+ border:5px solid #ffd039;background:#69470070;
+ box-shadow:inset 0 0 0 2px #b57100,0 0 0 1px #fff297,0 0 18px #ffb000c4
+}
+.tuneMark:before{content:"";position:absolute;inset:23%;background:#ffed9d;clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%)}
+.tuneKnob{
+ left:var(--tuneX);width:var(--orb);border:2px solid white;
+ background:radial-gradient(circle at 35% 21%,#dcffff,#29cbff 39%,#1167d3 76%);
+ box-shadow:inset 0 -4px 0 #104bb982,0 4px 0 #041e4e,0 0 16px #12caffae
+}
+/* The native range input owns dragging, accessibility and touch capture.
+   Its thumb has exactly the same travel as the blue orb. */
+.tuneSlide{position:absolute;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;opacity:0;cursor:grab;-webkit-appearance:none;appearance:none}
+.tuneSlide:active{cursor:grabbing}
+.tuneSlide::-webkit-slider-thumb{-webkit-appearance:none;width:var(--orb);height:var(--orb)}
+.tuneSlide::-moz-range-thumb{width:var(--orb);height:var(--orb);border:0}
+.tunePanel button:focus-visible{outline:2px solid white;outline-offset:3px}
+.tunePanel .tuneListen:focus-visible{outline-offset:15px}
+.tuneControl:has(:focus-visible) .tuneKnob{outline:2px solid #91f6ff;outline-offset:3px}
+.tuneLabels{display:flex;justify-content:space-between;font-size:clamp(12px,2vmin,15px);color:#b2d9ff}
+.tuneActions{display:flex;align-items:center;justify-content:center;gap:8%;margin-top:clamp(12px,2.7dvh,24px)}
+.tuneActions button{height:clamp(44px,7dvh,53px);border-radius:.75em}
+.tuneBack{padding:0 .72em;font-size:clamp(16px,3vmin,19px);color:#c1e3ff}
+.tuneAssist{
+ padding:0 .87em;font-size:clamp(16px,4.4vw,21px);gap:.4em;white-space:nowrap;
+ color:#061c43;background:linear-gradient(#ffe96b,#ffc522);border:2px solid #071b3f;
+ box-shadow:inset 0 2px #fffcae,0 3px #d57506,0 5px #041b3d
+}
+.tuneHit .tuneListen,.tuneHit .tuneKnob{border-color:#fffbd5;box-shadow:0 0 32px #ffdf3c,inset 0 0 20px #ffdf3c}
+.tuneHit .tuneWave i,.tuneHit .tuneRail{background:#ffe478;box-shadow:0 0 12px #ffb818b3}
+.tuneHit #tuneHint{color:#ffeb82;font-weight:900}
+@media(prefers-reduced-motion:no-preference){
+ .tuneWave i{animation:tunePulse 1.2s ease-in-out infinite alternate}
+ .tuneWave i:nth-child(even){animation-delay:-.8s}
+ .tuneWave i:nth-child(3n){animation-delay:-1.2s}
+ .tuneHit .tuneListen:after{animation:tuneRing .48s ease-out both}
+ @keyframes tunePulse{from{transform:scaleY(.5)}to{transform:scaleY(1.13)}}
+ @keyframes tuneRing{from{transform:scale(1)}to{transform:scale(1.6);opacity:0}}
+}
+@media(max-height:490px) and (min-width:480px){
+ .tunePanel{width:min(100%,640px);padding:clamp(11px,5dvh,24px) 4%;grid-template-columns:31% 1fr;align-items:center;gap:12px 5%}
+ .tunePanel header{grid-column:span 2}
+ #tuneTitle{font-size:clamp(20px,7.25dvh,30px)}
+ .tuneWave{display:none}
+ .tuneListen{--disc:clamp(86px,31dvh,114px)}
+ #tuneHint{font-size:clamp(14px,2.65vw,17px)}
+ .tuneActions{margin-top:8px}
+ .tuneAssist{font-size:17px}
+}
+@media(max-height:295px){
+ .tunePanel{padding-block:7px;row-gap:5px}
+ .tuneLabels{display:none}
+}

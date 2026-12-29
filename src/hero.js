@@ -445,7 +445,7 @@ export function createHero(){
   function update(t,{
     move=0,stride=0,air=false,h=1,vy=0,attack=0,hurt=0,victory=false,menu=false,
     jetpack=false,armor=0,surge=0,turn=0,land=0,start=0,bank=0,thrust=0,aim=0,
-    dt=1/60,reduced=false
+    dt=1/60,reduced=false,slash=0,slashDir=1
   }={}){
     const fly=jetpack&&!victory,jump=air&&!fly&&!victory
     const secondary=reduced ? .26 : 1
@@ -488,6 +488,9 @@ export function createHero(){
     mat.uniforms.charge.value.set(tier,flaring,flash,t>=chargedAt?Math.exp(-7*(t-chargedAt)):0)
     const pose=T.MathUtils.smoothstep(age,0,.075)*(1-T.MathUtils.smoothstep(age,.32,.55))
     const open=T.MathUtils.smoothstep(age,.08,.185)
+    const cutAge=.42-slash
+    const draw=victory?0:smoothstep(cutAge,0,.077)*smoothstep(slash,0,.12)
+    const cut=slashDir*(smoothstep(cutAge,.078,.254)*2-1)
     mat.uniforms.impact.value=hurt*(reduced ? .37 : .57+.43*sin(t*45))
     mat.uniforms.wind.value.set(
       79*windLag+20*launch+42*pose*open,
@@ -513,6 +516,13 @@ export function createHero(){
       -.81*(yaw+twist)-.42*hit+.19*recover+.15*tracking+guard*.47+glance+.16*lean,
       -.48*bankBody-.32*bank+.13*glance+.02*pulse)
     hair.rotation.set(-.046*windLag-.012*sin(3*t)*secondary,.055*lean,-.03*lean+.064*bank)
+    if(draw>0){
+      pelvis.position.y-=draw*(fly?5:26)
+      chest.rotation.y=lerp(chest.rotation.y,-.28-.61*cut,draw)
+      chest.rotation.x+=draw*(.13+.16*cut*slashDir)
+      head.rotation.y=lerp(head.rotation.y,.18+.49*cut,draw)
+      head.rotation.z+=draw*.1*cut
+    }
     if(pose>0){
       pelvis.position.y+=pose*(-31+49*open)
       chest.rotation.x=T.MathUtils.lerp(chest.rotation.x,.37-.59*open,pose)
@@ -572,6 +582,15 @@ export function createHero(){
         lerp(-s*(.095+.075*run),-.45,reach),
         s*(spread+(victory?0:tier*.047))*(1-reach),'YXZ')
       fore.rotation.set(elbow*(1-reach),-s*(.16+.25*run)*(1-reach),0)
+      if(draw>0){
+        // Reach over the shoulder, sweep across the body and counterbalance
+        // with the free gauntlet. The blade follows the knuckles.
+        arm.rotation.x=lerp(arm.rotation.x,s<0?-1.37+.22*slashDir*cut:.34,draw)
+        arm.rotation.y=lerp(arm.rotation.y,s<0?.54-.92*cut:.36,draw)
+        arm.rotation.z=lerp(arm.rotation.z,s<0?-.21:.85,draw)
+        fore.rotation.x=lerp(fore.rotation.x,s<0?-.32:-.67,draw)
+        fore.rotation.y=lerp(fore.rotation.y,0,draw)
+      }
       if(pose>0){
         // Coil fists at the sternum, then snap both arms wide.
         const blend=(a,b)=>T.MathUtils.lerp(a,b,pose)
@@ -588,5 +607,5 @@ export function createHero(){
     }
   }
   update(0)
-  return {root,chest,update}
+  return {root,chest,hand:limbs.find(l=>l.s===-1).fore,update}
 }

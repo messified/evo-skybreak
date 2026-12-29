@@ -1,4 +1,5 @@
 import {rings,enemies,obstacles,spawn,height,jetpad,flightHeight,skyCourse,launchCost,jumpCost} from './layout.js';
+import {islandNotes,launchNote,challengeAt} from './tones.js';
 const {hypot,min,max,sin,cos,atan2}=Math;
 export const clamp=(x,a=0,b=1)=>max(a,min(x,b));
 export const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
@@ -90,12 +91,12 @@ function fly(state,p,dt,input){
  const burn=clamp(output/62+.2*throttle+(boost?.36:0),.16,1);
  p.thrust+=(burn-p.thrust)*(1-Math.exp(-dt*13));
 }
-export function createWorld(onEvent=()=>{}){
+export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
  const state={};
  function reset(){
   const [x,z]=spawn;
   Object.assign(state,{time:0,kills:0,points:0,level:1,done:'',player:{x,z,y:height(x,z),vx:0,vz:0,vy:0,h:0,air:false,angle:.12,move:0,stride:0,hp:5,immune:1,hurt:0,cool:0,power:0,equipped:false,jetpack:false,jetJump:false,flight:0,boost:0,thrust:0,bank:0,pitch:0},
-   shock:null,jetpack:{x:jetpad[0],z:jetpad[1],y:height(...jetpad)+1.45,active:false},
+   tuned:0,tuning:0,shock:null,jetpack:{x:jetpad[0],z:jetpad[1],y:height(...jetpad)+1.45,active:false},
    passed:0,gates:skyCourse.map(([x,y,z],i)=>({x,y,z,i,taken:false,stamp:0})),
    pickups:rings.map(([x,z],i)=>{
     const aerial=i===rings.length-1;
@@ -103,7 +104,28 @@ export function createWorld(onEvent=()=>{}){
    }),
    aliens:enemies.map(([x,z],i)=>({x,z,y:height(x,z),ox:x,oz:z,id:i,hp:2,delay:1.6+.24*(i%4),angle:0,hit:0,dead:0,wind:0})),
    shots:[]});
-  Object.assign(state.player,{armor:0,surge:0,turn:0,aim:0,land:0,start:0,jumpBuffer:0});
+  Object.assign(state.player,{armor:0,surge:0,turn:0,aim:0,land:0,start:0,jumpBuffer:0,
+   slash:0,slashDir:1,slashAngle:Math.PI,slashTarget:null});
+ }
+ function pickup(ring){
+  ring.taken=true;state.points++;onEvent('pickup',ring)
+ }
+ function note(actor){
+  state.tuned++;onEvent('note',actor)
+ }
+ function lockTone(){
+  const n=state.tuning,p=state.player;
+  if(!n||state.done||n!==state.tuned+1||n!==challengeAt(state))return false;
+  state.tuning=0;
+  if(n===launchNote){
+   note(state.jetpack);
+   launch(state,p,onEvent)
+  }else{
+   const final=state.pickups.at(-1);
+   pickup(final);note(final);
+   state.done='won';onEvent('won',p)
+  }
+  return true
  }
  function defeat(e){
   const p=state.player;
@@ -112,6 +134,42 @@ export function createWorld(onEvent=()=>{}){
   p.armor=min(5,before+1);
   onEvent('destroy',e);
   if(before<5&&p.armor===5)onEvent('charged',p)
+ }
+ function advanceBlade(p,input){
+  if(!p.slash)p.slashTarget=null;
+  const reach=p.jetpack?6:5;
+  if(input.slash&&!p.slash){
+   p.slash=.42;p.slashDir=input.slashDir<0?-1:1;
+   // Lock one bearing at draw time so hitting the first alien can't
+   // spin the blade around toward a second target behind the player.
+   p.slashAngle=p.jetpack?p.angle:hypot(input.x,input.z)>.1?atan2(input.x,input.z):Math.PI;
+   let nearest=reach;
+   for(const e of state.aliens){
+    if(!e.hp||Math.abs(e.y-p.y)>2.65)continue;
+    const d=dist(e,p);
+    if(d<=nearest){nearest=d;p.slashTarget=e;p.slashAngle=atan2(e.x-p.x,e.z-p.z)}
+   }
+   onEvent('slash',p)
+  }
+  // 80 ms draw, 200 ms cutting arc, 140 ms recovery. The swept
+  // region grows in swipe order so low frame rates can't skip a hit.
+  if(p.slash>.34||p.slash<.14)return;
+  const fx=sin(p.slashAngle),fz=cos(p.slashAngle);
+  const progress=(.34-p.slash)/.20,edge=2*progress-1+.3; // Allow for the width of a target.
+  function swept(o,y){
+   const dx=o.x-p.x,dz=o.z-p.z,d=hypot(dx,dz);
+   if(d>reach||Math.abs(y-p.y)>2.65)return false;
+   if(d<1.3)return true;
+   return dx*fx+dz*fz>=-.12*d&&p.slashDir*(dz*fx-dx*fz)<=edge*d
+  }
+  for(const e of state.aliens)if(e.hp>0&&swept(e,e.y)){
+   onEvent('slice',e);
+   defeat(e)
+  }
+  for(let i=state.shots.length-1;i>=0;i--){
+   const s=state.shots[i];
+   if(!s.friend&&swept(s,s.y-1.1))state.shots.splice(i,1)
+  }
  }
  function advanceShock(dt,p,pressed){
   if(pressed&&p.armor===5&&!state.shock){
@@ -152,12 +210,12 @@ export function createWorld(onEvent=()=>{}){
   if(p.hp<=0){state.done='lost';onEvent('lost',p)}
  }
  function advance(dt,input){
-  if(state.done||dt<=0)return;
+  if(state.done||state.tuning||dt<=0)return;
   // Wait for the first action before the clock and alien attacks begin.
-  if(state.time===0&&!input.x&&!input.z&&!input.fire&&!input.jump)return;
+  if(state.time===0&&!input.x&&!input.z&&!input.fire&&!input.jump&&!input.slash)return;
   const p=state.player;
   state.time+=dt;
-  for (let k of ['power','immune','hurt','cool','boost','surge','jumpBuffer']) p[k]=max(0,p[k]-dt);
+  for (let k of ['power','immune','hurt','cool','boost','surge','jumpBuffer','slash']) p[k]=max(0,p[k]-dt);
   p.start=max(0,p.start-dt*3.6);p.land=max(0,p.land-dt*3.85);
   advanceShock(dt,p,input.super);
   if(p.jetpack&&input.jump&&!p.boost){p.boost=.64;onEvent('boost',p)}
@@ -199,13 +257,17 @@ export function createWorld(onEvent=()=>{}){
     p.air=p.jetJump=false
    }
   }
+  advanceBlade(p,input);
   let nearest=null,near=p.jetpack?18:14;
   for (const e of state.aliens) if(e.hp>0&&(!p.jetpack||e.z<p.z+2)&&dist(e,p)<near){nearest=e;near=dist(e,p)}
   if(input.fire&&p.cool<=0&&p.surge<.4){
    p.period=p.power?.225:.39;p.cool=p.period;
    fire(p,nearest,true)
   }
-  if(p.jetpack)p.angle=easeDir(p.angle,Math.PI-clamp(p.vx*.05,-.68,.68),1-Math.exp(-dt*8));
+  if(p.slash>.14){
+   p.angle=easeDir(p.angle,p.slashAngle,1-Math.exp(-dt*30));
+   p.aim*=Math.exp(-dt*24)
+  }else if(p.jetpack)p.angle=easeDir(p.angle,Math.PI-clamp(p.vx*.05,-.68,.68),1-Math.exp(-dt*8));
   else{
    const tracking=nearest&&(input.fire||p.cool>0);
    const bearing=tracking?atan2(nearest.x-p.x,nearest.z-p.z):p.angle;
@@ -220,24 +282,32 @@ export function createWorld(onEvent=()=>{}){
   if(p.jetpack&&gate&&p.z-gate.z<=.32&&Math.abs(p.x-gate.x)<2.1&&Math.abs(p.y+1.19-gate.y)<1.3){
    gate.taken=true;gate.stamp=state.time;state.passed++;
    p.boost=max(p.boost,.46);
-   onEvent('gate',gate)
+   onEvent('gate',gate);note(gate)
   }
   for(const ring of state.pickups){
-   if(ring.taken)continue;
-   if(ring.aerial){
-    if(!p.jetpack || state.passed<state.gates.length || Math.abs(p.y+1.19-ring.y)>1.3 || dist(ring,p)>2.1)continue;
-   }else if(ring.inSky){
+   if(ring.taken||ring.aerial)continue;
+   if(ring.inSky){
     if(dist(ring,p)>2.65||Math.abs(p.y+1.19-ring.y)>2.2)continue;
    }else if(dist(ring,p)>(p.power>0?2.55:1.53))continue;
-   ring.taken=true;state.points++;onEvent('pickup',ring);
-   if(ring.aerial){state.done='won';onEvent('won',p);return}
+   pickup(ring);
    if(p.jetpack)continue;
+   if(islandNotes(state.points)>state.tuned)note(ring);
    if(state.points===1){p.equipped=true;onEvent('equip',p)}
    if(state.points===jumpCost)onEvent('jumpready',p);
    if(state.points===launchCost){state.jetpack.active=true;onEvent('ready',state.jetpack)}
    if(state.points%5===0){p.power=6;p.hp=min(5,p.hp+1);onEvent('power',p)}
   }
-  if(state.jetpack.active&&dist(p,state.jetpack)<1.65)launch(state,p,onEvent);
+  // Leave the pad active or the final gold unclaimed until the player
+  // locks its pitch. Advancing a paused challenge is a no-op.
+  state.tuning=challengeAt(state);
+  if(state.tuning){
+   if(manualTuning){
+    p.slash=p.jumpBuffer=0;p.slashTarget=null;
+    onEvent('tune',p);return
+   }
+   lockTone();
+   if(state.done)return
+  }
   for(const e of state.aliens){
    if(e.hp<=0){e.dead=min(1,e.dead+dt*2.2);continue}
    e.hit=max(0,e.hit-dt*5);
@@ -262,7 +332,7 @@ export function createWorld(onEvent=()=>{}){
     const side=sin(state.time*1.5+e.id)*1.1;
     dx=sin(a)*approach+cos(a)*side;dz=cos(a)*approach-sin(a)*side;
     if(e.hit>0){dx-=sin(a)*3*e.hit;dz-=cos(a)*3*e.hit}
-    if(d<1.15&&p.h<1.3){damage();dx-=sin(a)*3;dz-=cos(a)*3}
+    if(d<1.15&&p.h<1.3&&p.slash<=.14){damage();dx-=sin(a)*3;dz-=cos(a)*3}
    }else{e.delay=max(1.15,e.delay)}
    e.angle=easeDir(e.angle,a,min(1,dt*7));e.move=min(1,hypot(dx,dz)*.48);
    for(const other of state.aliens){
@@ -293,5 +363,5 @@ export function createWorld(onEvent=()=>{}){
    if(consume||s.age>(s.friend?.85:2.65)||(!p.jetpack&&hypot(s.x,s.z)>29)||s.y<height(s.x,s.z)-.1)state.shots.splice(i,1)
   }
  }
- reset();return {state,reset,advance}
+ reset();return {state,reset,advance,lockTone}
 }
