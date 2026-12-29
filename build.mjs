@@ -1,0 +1,12 @@
+import {build} from 'esbuild';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+const read=f=>readFileSync(f,'utf8'),data=(f,mime)=>'data:'+mime+';base64,'+readFileSync(f).toString('base64');
+const exo='node_modules/@fontsource/exo-2/';
+const font=weight=>data(exo+'files/exo-2-latin-'+weight+'-normal.woff2','font/woff2');
+const result=await build({entryPoints:['src/main.js'],bundle:true,write:false,minify:true,format:'iife',target:'safari16',legalComments:'inline'});
+const code=result.outputFiles[0].text.replaceAll('__MUSIC__',data('assets/sky.mp3','audio/mpeg')).replace(/<\/script/gi,'<\\/script');
+const css=read('src/style.css').replace('__HEAVY__',font(900)).replace('__BOLD__',font(700)).replace('__KEYART__',data('assets/keyart.jpg','image/jpeg'));
+const licenses=[read('node_modules/three/LICENSE'),read(exo+'LICENSE')].join('\n\n');
+const page=read('src/page.html').replace('__JET__',()=>read('src/jet-icon.svg')).replace('__CSS__',()=>css).replaceAll('__ICON__',data('assets/hero.png','image/png')).replace('__GAME__',()=>code).replace('</body>',()=>'<script type="text/plain" id="licenses">'+licenses+'</script></body>');
+mkdirSync('dist',{recursive:true});writeFileSync('dist/index.html',page);
+console.log('EVO Skybreak ready ('+(Buffer.byteLength(page)/1048576).toFixed(2)+' MiB)');

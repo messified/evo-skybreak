@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>local.skybreak.evo</string>
+  <key>CFBundleName</key><string>EVO Skybreak</string>
+  <key>CFBundleDisplayName</key><string>EVO Skybreak</string>
+  <key>CFBundleExecutable</key><string>EVO-Skybreak</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleIconFile</key><string>EVO.icns</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Open the bundled game on an iPad connected to this Mac's Wi-Fi.</string>
+</dict></plist>
