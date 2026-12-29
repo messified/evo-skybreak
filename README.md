@@ -2,15 +2,15 @@
 
 [Play EVO Skybreak in your browser](https://main.d7nkr69m10v23.amplifyapp.com/)
 
-EVO has a sword with two coded inscriptions and a broken key to the universe. Recover the twelve notes on Spark Island and the Sky Relay, then tune the final B to open the gate.
+EVO’s sword holds the key to the universe. Visit twelve islands around the circle of fifths. Tune one note per island to light the engraving, from the hilt to the tip. Tune B on Astral Crown to open the gate.
 
 ## Play
 
-Open the public link on a phone, tablet or computer. No account is required. Touch controls appear automatically. The game remembers sound, handedness and best time in the current browser.
+Open the public link on a phone, tablet or computer. No account is required. Touch controls appear automatically. This browser remembers completed levels, your best time on each island, sound and handedness for the current game address.
 
 On iPhone or iPad, open the public link in Safari and choose **Share → Add to Home Screen**. Enable **Open as Web App** if shown. Launch EVO from the new icon to play outside the browser sheet. System gestures at the edges of the screen still work.
 
-If the game goes into the background, it pauses and tries to save your run in this browser. Reopen the same address within 30 minutes and tap **Resume**. **Back** and **Restart** discard the saved run.
+If the game goes into the background, it pauses and tries to save your run in this browser. Reopen the same address within 30 minutes and tap **Resume**. Returning home or restarting discards the interrupted run. The sections of the sword you have already lit stay lit.
 
 ### Offline and local play
 
@@ -42,18 +42,26 @@ Choose **Sword** in **How to play** or **Pause** to inspect both engraved faces.
 
 ### The circle of fifths
 
-Choose **Key** in **How to play** or **Pause** to hear individual notes on the circle. Start at the bottom and move clockwise. As you play, gold segments on the map show how many notes have locked in.
+Tap the level name above **Play**, or choose **Levels** from **Pause** or **How to play**. Each note on the circle is a whole level. Tap a note to hear it and see its island and musical mode. You can preview locked levels and replay any island you have finished. Replaying preserves the light on your sword.
 
-| Stage | Notes |
-| --- | --- |
-| Gold rings 1, 2, 4 and 6 | F♯, D♭, A♭, E♭ |
-| Launch pad after 8 gold | B♭ |
-| Six sky hoops | F, C, G, D, A, E |
-| Final gold | B |
+| Level | Island | Note | Mode |
+| --- | --- | --- | --- |
+| 1 | Spark Island | F♯ | Lydian |
+| 2 | Coral Run | D♭ | Mixolydian |
+| 3 | Frost Harbor | A♭ | Dorian |
+| 4 | Ember Ridge | E♭ | Phrygian |
+| 5 | Jade Falls | B♭ | Ionian |
+| 6 | Sunspire | F | Lydian |
+| 7 | Moonlit Grove | C | Aeolian |
+| 8 | Prism Peaks | G | Locrian |
+| 9 | Cloud Garden | D | Ionian |
+| 10 | Thunder Reef | A | Phrygian |
+| 11 | Aurora Vale | E | Dorian |
+| 12 | Astral Crown | B | Lydian |
 
-At the two tuning stops, tap the note to hear it. Slide the blue orb to the gold target or use the arrow keys. The game waits while you tune. **Tune for me** or Enter on the slider will match the pitch automatically. The visual guide works with sound off.
+Each of the seven aliens carries a different note from that island’s scale. Defeat one to hear its note and see the name float above it. A sword sweep or Super Blast can take out several aliens at once. Their notes play in quick succession. The labels still appear when sound is off.
 
-## Level 1 · Spark Island
+## How to finish a level
 
 Your first move, jump, slash or blast starts the timer and the alien attacks. Collect gold rings in any order. The map shows aliens in pink and rings in gold. Hold the blast button to aim and fire automatically. Jump over incoming shots.
 
@@ -62,15 +70,19 @@ Your first move, jump, slash or blast starts the timer and the alien attacks. Co
 | 1 | EVO puts on the jetpack. |
 | 4 | Jump becomes a higher jet jump. Use the same button. |
 | 5 | Recover one missing heart and gain six seconds of shielding, faster movement, stronger shots and extra pickup reach. This repeats at 10 and 15 if you’re still on the island. |
-| 8 | Follow the blue diamond onto the pad. Tune B♭ to take off. |
+| 8 | Follow the blue diamond onto the launch pad to take off. |
 
 You can launch at eight rings or stay to explore. Takeoff ends the island shield. Any gold rings you leave behind move onto the flight course, and surviving aliens follow you into the sky.
 
-## Level 2 · Sky Relay
+Push forward and steer left or right. EVO climbs and dives automatically. Fly through **six blue hoops in order**, then the **giant gold ring**. Each blue hoop gives you a speed boost. If you miss one, steer sideways to line up with the highlighted hoop on the map.
 
-Push forward and steer left or right. EVO climbs and dives automatically. Fly through **six blue hoops in order**, then through the **giant gold ring**. Tune B to assemble the key and reveal the galaxy. Each blue hoop gives you a speed boost. If you miss one, steer sideways to line up with the highlighted hoop on the map.
+Keep firing at aliens ahead. Their shots briefly slow you down in flight. Boost to avoid the slowdown. For an extra challenge, collect **all 20 gold rings** and defeat **all seven aliens**.
 
-Keep firing at aliens ahead. Their shots briefly slow you down in flight. Boost to avoid the slowdown. For an extra challenge, collect **all 20 gold rings** and defeat **all seven aliens**. The blue hoops have their own counter.
+### Light the sword
+
+At the final gold ring, tap **Listen** to hear the level’s note. Slide the blue orb to the gold mark or use the arrow keys. The game waits while you tune. **Tune for me** or Enter on the slider will match the pitch automatically. The visual guide works with sound off.
+
+Each new note lights one more section on both faces of the blade and unlocks the next level. On Astral Crown, the final B completes the key. As it turns, a single six-string **Esus2** guitar chord rings out. The open E strings frame the voicing E–B–F♯–B–B–E, played 0–2–4–4–0–0 from low to high.
 
 ## Super Blast
 
@@ -112,7 +124,7 @@ Open `release/EVO Skybreak.app`. The app is built for the current Mac architectu
 
 ## Project
 
-- `src/layout.js` defines the island and positions.
+- `src/stages.js` defines the twelve routes, flight paths and palettes. `src/layout.js` applies the selected route.
 - `src/world.js` runs movement, pickups, shields and combat. Tests are in `test/`.
 - `src/hero.js`, `src/jetpack.js` and `src/aliens.js` contain the characters, flight gear and animation rigs.
 - `src/sky.js`, `src/vista.js`, `src/ground.js` and `src/render.js` draw the level.
@@ -121,5 +133,6 @@ Open `release/EVO Skybreak.app`. The app is built for the current Mac architectu
 - `src/main.js`, `src/page.html` and `src/style.css` handle input, menus, audio and the map.
 - `src/thumb.js` handles stick movement, and `src/swipe.js` detects intentional sword gestures. `src/blade.js` and `src/sword.js` draw and animate the engraved blade.
 - `src/tones.js`, `src/tuning.js` and `src/tuning.css` implement the pitch challenges. `src/key.js` and `src/universe.js` animate the finale.
-- `src/rescue.js` saves and restores interrupted runs.
+- `src/modes.js` assigns the seven alien pitches in each level. `src/strum.js` models six vibrating guitar strings for the finale in Web Audio.
+- `src/campaign.js` saves the lit sections of the blade. `src/rescue.js` saves and restores interrupted runs.
 - Three.js is used under the MIT License. Exo 2 is used under the SIL Open Font License. The game includes both notices.

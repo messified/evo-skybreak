@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {stages} from './stages.js'
 
 const TAU = Math.PI*2
 const clamp = x => Math.max(0,Math.min(1,x))
@@ -184,14 +185,117 @@ function clouds() {
   return map
 }
 
+// Planet center, scale and tilt, then its reflected light, middle sky,
+// cloud highlights, sunlight and the strength of the night sky.
+const heavens=[
+  [.052,.074,1,0,0xffffff,0x37a8f9,0xffffff,0xffe6b5,0],        // Spark Island
+  [-.152,.042,.79,-.65,0xffc397,0xc48495,0xffe5d2,0xffbc86,0], // Coral Run
+  [.164,.057,.67,.21,0xa6faff,0x65bdf7,0xd9f9ff,0x9fdcff,0],   // Frost Harbor
+  [-.086,.079,1.23,-.41,0xff975e,0xde626b,0xfa9281,0xff8036,.39], // Ember Ridge
+  [.19,.04,.84,.09,0x92ffc8,0x1ebfbe,0xc7ffde,0xcaffb6,0],     // Jade Falls
+  [-.128,.095,1.13,.16,0xffe39a,0xe99755,0xffedac,0xffca5c,0], // Sunspire
+  [.115,.062,1.17,-.67,0xaabaff,0x383387,0x6860cc,0x544cbc,1],  // Moonlit Grove
+  [-.17,.054,.83,.41,0xffaaf9,0xd660d1,0xfdbbfb,0xfa92ef,.53], // Prism Peaks
+  [.086,.041,.6,-.18,0xffeeed,0x7fc3fb,0xffedfc,0xffdbdc,0],    // Cloud Garden
+  [-.144,.02,.92,-.93,0x9b8ff1,0x2f326f,0x494b97,0x466bd2,.74], // Thunder Reef
+  [-.18,.051,.68,.15,0x92ffef,0x193579,0x4674a4,0x4497b2,1],   // Aurora Vale
+  [.184,.072,.82,-.55,0xffcb82,0x38135a,0x663e99,0x9860b4,1.28] // Astral Crown
+]
+
+// Pack stars, the crown constellation and its dust lane into independent
+// channels. Only the first visit to a twilight level needs to paint them.
+function constellations(){
+  const c=canvas(1536,512)
+  c.fillStyle='#000';c.fillRect(0,0,1536,512)
+  c.globalCompositeOperation='lighter'
+  let seed=8941
+  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  function flare(x,y,r){
+    c.globalAlpha=1
+    c.beginPath()
+    for(let i=0;i<8;i++){
+      const s=i%2?r*.18:r,a=i*Math.PI/4
+      c.lineTo(x+s*Math.cos(a),y+s*Math.sin(a))
+    }
+    c.fill()
+    for(let k=1;k<=4;k++){
+      c.globalAlpha=.36/k
+      c.beginPath();c.arc(x,y,r*k*.39,0,TAU);c.fill()
+    }
+  }
+  c.fillStyle='#f00'
+  for(let i=0;i<1700;i++){
+    const x=rand()*1536,y=rand()*512,r=.56+rand()**3*1.56
+    if(i%37===0)flare(x,y,3+rand()*6)
+    else{
+      c.globalAlpha=.36+.64*rand()
+      c.beginPath();c.arc(x,y,r,0,TAU);c.fill()
+    }
+  }
+  c.fillStyle='#00f'
+  for(let i=0;i<3800;i++){
+    const x=rand()*1536,y=252+71*Math.sin(x*TAU/1536)+(rand()+rand()-1)*109
+    const r=.69+1.34*rand()
+    c.globalAlpha=.2+.79*rand()
+    c.fillRect(x,y,r,r)
+  }
+  c.translate(768,311)
+  c.fillStyle=c.strokeStyle='#0f0'
+  const crown=[[-151,-29],[-76,1],[-52,-18],[0,-67],[52,-18],[76,1],
+    [151,-29],[110,34],[0,54],[-110,34]]
+  c.globalAlpha=.78;c.lineWidth=1.8
+  c.beginPath()
+  for(const [x,y] of crown)c.lineTo(x,y)
+  c.closePath();c.stroke()
+  for(const [x,y] of crown)flare(x,y,y===-67?20:11)
+  const map=texture(c)
+  map.wrapS=T.RepeatWrapping
+  return map
+}
+
 // Draw the entire backdrop in a single pass. Screen-space parallax keeps
 // the planet in view on portrait tablets and broad desktop windows alike.
 export function createSky(scene,camera){
   const uniforms={
     ice:{value:giant()},cotton:{value:clouds()},ratio:{value:camera.aspect},
     slope:{value:0},drift:{value:0},px:{value:0},brush:{value:atmosphereNoise()},
-    bank:{value:0},lift:{value:0},zoom:{value:1}
+    bank:{value:0},lift:{value:0},zoom:{value:1},
+    zenith:{value:new T.Color()},middle:{value:new T.Color()},horizon:{value:new T.Color()},
+    sea:{value:new T.Color()},puffs:{value:new T.Color()},sunlight:{value:new T.Color()},
+    vaporLight:{value:new T.Color()},planetLight:{value:new T.Color()},
+    orbit:{value:new T.Vector4()},tilt:{value:new T.Vector2()},
+    night:{value:new T.Vector3()},stars:{value:null}
   }
+  let current=-1
+  function changeSky(index){
+    current=index
+    const [x,y,size,roll,tone,mid,cloud,sun,dark]=heavens[index]
+    const u=uniforms
+    u.orbit.value.set(x,y,1/size,index===0?0:.69)
+    u.tilt.value.set(Math.cos(roll),Math.sin(roll))
+    u.planetLight.value.setHex(tone)
+    u.puffs.value.setHex(cloud)
+    if(dark&&!u.stars.value)u.stars.value=constellations()
+    u.night.value.set(dark,index*.237,index===10?1:index===11?2:0)
+    if(index===0){
+      // Original linear colors of the daylight opening.
+      u.zenith.value.setRGB(.008,.073,.41)
+      u.middle.value.setRGB(.037,.39,.95)
+      u.horizon.value.setRGB(.57,.85,1)
+      u.sea.value.setRGB(.12,.54,.92)
+      u.vaporLight.value.setRGB(.9,.96,1)
+      u.sunlight.value.setRGB(1,.8,.46)
+    }else{
+      const [top,bottom]=stages[index].sky
+      u.zenith.value.setHex(top)
+      u.middle.value.setHex(mid)
+      u.horizon.value.setHex(bottom)
+      u.sea.value.copy(u.middle.value).lerp(u.horizon.value,.31)
+      u.vaporLight.value.copy(u.puffs.value).lerp(u.zenith.value,.24)
+      u.sunlight.value.setHex(sun)
+    }
+  }
+  changeSky(0)
   const material=new T.ShaderMaterial({
     uniforms,depthWrite:false,depthTest:false,
     vertexShader:`
@@ -201,24 +305,57 @@ export function createSky(scene,camera){
         gl_Position=vec4(position.xy,1.,1.);
       }`,
     fragmentShader:`
-      uniform sampler2D ice,cotton,brush;
+      uniform sampler2D ice,cotton,brush,stars;
       uniform float ratio,slope,drift,px,bank,lift,zoom;
+      uniform vec3 zenith,middle,horizon,sea,puffs,sunlight,vaporLight,planetLight,night;
+      uniform vec4 orbit;
+      uniform vec2 tilt;
       varying vec2 v;
+      vec3 starlight(vec2 p){
+        float shift=night.z>1.5 ? .14*ratio : night.y;
+        vec3 lights=texture2D(stars,vec2(.5+(p.x+shift)*.625,.5-p.y*1.875)).rgb;
+        vec3 glow=lights.r*night.x*vec3(.75,.85,1.);
+        if(night.z>.5){
+          // Vertical ribbons drawn from the existing brush map. The lower
+          // hem stays in focus while the light diffuses toward the zenith.
+          float wave=sin(7.4*p.x+drift*128.);
+          vec2 rays=texture2D(brush,vec2(p.x*1.31+.16*p.y+drift*12.,.3*p.y+drift*4.)).rg;
+          float h=.063+.067*wave+.104*(rays.r-.5)-p.y;
+          float hem=smoothstep(-.012,.012,h);
+          float curtain=hem*(1.-smoothstep(.0,.20,h));
+          float rim=hem*(1.-smoothstep(.0,.034,h));
+          float strands=.18+.82*smoothstep(.23,.77,rays.g);
+          if(night.z<1.5){
+            vec3 aurora=mix(vec3(.016,.96,.57),vec3(.37,.034,.78),smoothstep(.0,.144,h));
+            glow+=aurora*strands*(.56*curtain+.51*rim);
+            glow+=vec3(.065,.27,.54)*strands*(1.-smoothstep(.0,.052,abs(h-.066)));
+          }else{
+            glow+=vec3(.49,.066,.85)*strands*curtain*.49;
+            glow+=vec3(.57,.32,1.)*lights.b;
+            // Keep a single crown even when the star tile wraps on a TV.
+            float crown=lights.g*(1.-smoothstep(.18,.32,abs(p.x+shift)));
+            glow+=vec3(1.,.63,.15)*crown*1.53;
+          }
+        }
+        return glow*smoothstep(-.265,-.225,p.y)*(1.-smoothstep(.074,.238,p.y));
+      }
       void main(){
         vec2 xy=(v-.5)*vec2(ratio,1.)*zoom;
         xy+=bank*vec2(xy.y,-xy.x);
         float y=xy.y+.5+slope;
         float x=xy.x+px;
-        vec3 blue=mix(vec3(.008,.073,.41),vec3(.037,.39,.95),smoothstep(-.10,.18,y));
-        vec3 haze=vec3(.57,.85,1.);
-        vec3 sky=mix(blue,haze,smoothstep(.08,.41,y));
-        sky=mix(sky,vec3(.12,.54,.92),smoothstep(.47,1.10,y));
+        vec3 blue=mix(zenith,middle,smoothstep(-.10,.18,y));
+        vec3 sky=mix(blue,horizon,smoothstep(.08,.41,y));
+        sky=mix(sky,sea,smoothstep(.47,1.10,y));
         vec2 vapor=texture2D(brush,vec2(x*.39+drift,y*1.97+.29)).rg;
         float wisp=smoothstep(.535,.78,vapor.r*.74+vapor.g*.26);
-        sky=mix(sky,vec3(.9,.96,1.),.21*wisp);
-        vec2 q=vec2(x-(.052+.036*lift)*ratio,y-.074);
+        sky=mix(sky,vaporLight,.21*wisp);
+        if(night.x>0.&&y<.24)sky+=starlight(vec2(x,y));
+        vec2 q=vec2(x-(orbit.x+.036*lift)*ratio,y-orbit.y);
+        q=mat2(tilt.x,tilt.y,-tilt.y,tilt.x)*q*orbit.z;
         vec2 uvPlanet=vec2(.5+q.x/.88,.5-q.y/.462);
         vec4 world=texture2D(ice,clamp(uvPlanet,0.,1.));
+        world.rgb=mix(world.rgb,vec3(dot(world.rgb,vec3(.26,.64,.10))),orbit.w)*planetLight;
         sky=mix(sky,world.rgb,world.a*(1.-smoothstep(.04,.275,y)*.85));
         // Curl the warm crown of the cloud deck at two different scales.
         vec2 weather=vec2(x*.67+drift,y+.35-lift*.025);
@@ -228,15 +365,15 @@ export function createSky(scene,camera){
         vec2 cloudUV=vec2(xy.x*.48+.5+drift*1.8+px*2.,1.065-y+lift*.026);
         vec4 cloud=texture2D(cotton,cloudUV+warp);
         vec4 farCloud=texture2D(cotton,(cloudUV-.5)*1.44+vec2(.11,.28)-warp*.42);
-        sky=mix(sky,farCloud.rgb,.5*farCloud.a);
+        sky=mix(sky,farCloud.rgb*puffs,.5*farCloud.a);
         float a=cloud.a*(1.-smoothstep(.56,1.1,y))*.94;
         vec3 tint=cloud.rgb*(1.+.16*gust.y+.11*grain.y);
-        sky=mix(sky,tint,a);
+        sky=mix(sky,tint*puffs,a);
         // Warm, directional light above the right shoulder of the island.
         vec2 sun=vec2(.52-x,y+.16);
         float soft=1./(1.+dot(sun,sun)*11.);
         float shaft=texture2D(brush,vec2(sun.x/max(.1,sun.y)*.17,.29+drift)).g;
-        sky+=vec3(1.,.8,.46)*soft*(.32+.19*shaft);
+        sky+=sunlight*soft*(.32+.19*shaft);
         gl_FragColor=vec4(sky,1.);
         #include <colorspace_fragment>
       }`
@@ -246,7 +383,8 @@ export function createSky(scene,camera){
   plane.renderOrder=-5000
   plane.name='Aurora and the cloud sea'
   scene.add(plane)
-  return (time,p,reduced=false)=>{
+  return (time,p,reduced=false,stage=0)=>{
+    if(current!==stage)changeSky(stage)
     uniforms.ratio.value=camera.aspect
     uniforms.px.value=.0011*camera.position.x
     uniforms.slope.value=T.MathUtils.clamp((-.48-camera.rotation.x)*.52,-.13,.056)

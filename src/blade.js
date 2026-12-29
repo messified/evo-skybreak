@@ -70,8 +70,18 @@ function engrave(){
   return tablet
 }
 
-const pearl=0,metal=1,light=2,inscribed=3
+const pearl=0,metal=1,light=2,inscribed=3,blade=4
 const pearlBlue=0x99a5e3,ink=0x100e28,gold=0xffaf26,sun=0xffdf83,aqua=0x42fbff
+
+// Guard to tip, one illuminated cell per earned note. Both faces and
+// the surrounding light follow this same front, including fractional notes.
+const progress=`
+  uniform float tuned;
+  float cellAt(float y){return (y-.365)*(12./1.125);}
+  float awake(float y){
+    float front=clamp(cellAt(y),.085,11.915);
+    return smoothstep(front-.085,front+.085,tuned);
+  }`
 
 // Grip at the local origin, point at +1.78 Y. All rigid parts share one draw.
 export function createBlade(){
@@ -125,13 +135,13 @@ export function createBlade(){
         g.setAttribute('position',new T.Float32BufferAttribute(points.flat(),3))
         g.computeVertexNormals()
         const lettered=i===0&&row[0]>.365&&row[0]<=1.49
-        add(g,...(lettered?[pearlBlue,inscribed]:finish[i]))
+        add(g,finish[i][0],blade+(lettered?inscribed:finish[i][1]))
       }
       lower=upper
     }
   }
-  diamond(1.538,.028,.043,.054,gold)
-  diamond(1.538,.014,.022,.065,aqua,light)
+  diamond(1.538,.028,.043,.054,gold,blade+metal)
+  diamond(1.538,.014,.022,.065,aqua,blade+light)
 
   // A wrapped grip and a counterweight shaped like the point of the blade.
   band(0,.057,.058,.33,pearlBlue,pearl)
@@ -163,7 +173,7 @@ export function createBlade(){
   diamond(.218,.056,.068,.198,aqua,light)
   add(new T.OctahedronGeometry(1).scale(.04,.052,.141).translate(0,.218,0),0xe9ffff,light)
 
-  const uniforms={passages:{value:engrave()},time:{value:0},power:{value:0}}
+  const uniforms={passages:{value:engrave()},time:{value:0},power:{value:0},tuned:{value:0}}
   const material=new T.ShaderMaterial({
     uniforms,
     vertexShader:`
@@ -177,6 +187,7 @@ export function createBlade(){
         gl_Position=projectionMatrix*p;
       }`,
     fragmentShader:`
+      ${progress}
       uniform sampler2D passages;
       uniform float time,power;
       varying vec4 paint;
@@ -188,25 +199,54 @@ export function createBlade(){
         float band=pow(.5+.5*cos(phase),10.);
         float glint=pow(max(0.,dot(r,normalize(vec3(.45,.7,.62)))),15.);
         float sweep=pow(.5+.5*cos(local.y*3.8-time*2.6),16.);
+        bool onBlade=paint.a>3.5;
+        float kind=onBlade ? paint.a-4. : paint.a;
+        float lit=awake(local.y),full=smoothstep(11.84,12.,tuned);
+        float cell=cellAt(local.y),x=abs(local.x);
+        float notch=abs(fract(cell)-.5);
+        float aa=clamp(.5*fwidth(cell),.012,.125);
+        float gap=smoothstep(.405-aa,.405+aa,notch)*step(0.,cell)*step(cell,12.);
+        vec3 cyan=vec3(.07,.92,1.);
+        vec3 flare=vec3(1.,.73,.12);
         vec3 c=paint.rgb;
-        if(paint.a<.5||paint.a>2.5){
+        if(kind<.5||kind>2.5){
           vec3 sheen=.59+.34*cos(phase+vec3(.3,2.7,4.3));
           c*=.17+sheen*(.16+.4*band+.44*glint);
           c+=vec3(.28,.53,.7)*rim;
-          if(paint.a>2.5){
-            vec2 p=vec2((local.y-.365)/1.125,local.z>0.?.25+local.x/.24:.75-local.x/.24);
+          if(kind>2.5){
+            vec2 p=vec2(cell/12.,local.z>0. ? .25+local.x/.24 : .75-local.x/.24);
             vec3 etch=texture2D(passages,p).rgb;
-            vec3 glyph=mix(vec3(1.,.73,.21),vec3(.93,1.,1.),power);
-            glyph+=vec3(.1,.22,.42)*sweep;
-            c=mix(c*.65,vec3(.03,.012,.08),etch.g);
-            c=mix(c,glyph,etch.r)+vec3(.3,.46,.61)*etch.b;
+            // Each groove has a silver floor while asleep. As the note
+            // passes, gold fills the cut and aqua shines under its lip.
+            vec3 glyph=mix(vec3(.42,.51,.67),flare+vec3(.15,.17,.37)*(sweep+power+.7*full),lit);
+            float lip=smoothstep(.030,.060,x)*(1.-gap);
+            c=c*.42+lit*(vec3(.008,.115,.22)+cyan*lip*(.41+.18*full+.15*sweep));
+            c=mix(c,vec3(.03,.012,.08)+lit*vec3(.36,.115,.02),etch.g);
+            c=mix(c,glyph,etch.r)+vec3(.22,.34,.52)*etch.b*(.32+.68*lit);
+          }else if(onBlade){
+            c=mix(c*.52,vec3(.035,.49,.72)+c*.34+vec3(.5,.45,.31)*sweep,lit);
           }
-        }else if(paint.a<1.5){
+        }else if(kind<1.5){
           c*=.89+.22*n.y;
           c+=vec3(1.,.93,.74)*(.25*band+.56*glint+.17*sweep);
+          if(onBlade)c*=mix(.49,1.16+.22*full,lit);
+        }else if(onBlade){
+          // The pale cutting edge remains visible between dormant sockets.
+          float edge=step(.6,paint.r);
+          vec3 cold=mix(vec3(.075,.17,.31),vec3(.51,.66,.82),edge);
+          vec3 hot=mix(cyan,vec3(.88,1.,1.),edge);
+          hot+=vec3(.48,.26,.16)*(sweep+power*.78+full*.66);
+          c=mix(cold,hot,lit);
         }else{
           c=mix(c,vec3(.76,.94,1.),power*.73);
-          c+=vec3(.43,.27,.22)*(sweep+.41*rim+.26*power);
+          c+=vec3(.43,.27,.22)*(sweep+.41*rim+.26*power+.37*full);
+        }
+        if(onBlade&&kind<2.5){
+          // A deep transverse cut separates the twelve pairs of rails.
+          // Raised gold keys pick out each cell even at gameplay scale.
+          float key=1.-smoothstep(.58,.92,abs(x-.078)*67.+notch*5.6);
+          if(cell>=0.&&cell<12.)c=mix(c,mix(vec3(.26,.32,.46),flare,lit),key);
+          c=mix(c,vec3(.028,.055,.12),gap*.93);
         }
         gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(2.2)),1.);
         #include <colorspace_fragment>
@@ -214,9 +254,37 @@ export function createBlade(){
   })
   root.add(new T.Mesh(mergeGeometries(pieces),material))
   for(const g of pieces)g.dispose()
-  root.userData.update=(t,power=0)=>{
+  // Edge light sits inside the blade's mid-plane. Opaque steel masks
+  // its center so that bloom never washes out the engraved passages.
+  const glow=new T.Mesh(new T.PlaneGeometry(.62,1.64).translate(0,1.065,0),new T.ShaderMaterial({
+    uniforms,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+    vertexShader:`
+      varying vec2 at;
+      void main(){
+        at=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      ${progress}
+      uniform float time,power;
+      varying vec2 at;
+      void main(){
+        float full=smoothstep(11.84,12.,tuned);
+        float edge=.106*(1.-smoothstep(1.49,1.80,at.y));
+        float fall=max(0.,abs(at.x)-edge);
+        float aura=exp2(-fall*(32.-12.*full));
+        aura*=smoothstep(.265,.368,at.y)*(1.-smoothstep(1.745,1.885,at.y));
+        float pulse=.5+.5*cos(7.*at.y-time*3.1);
+        vec3 c=mix(vec3(.05,.78,1.),vec3(1.,.66,.10),full*.62*pulse);
+        gl_FragColor=vec4(c,awake(at.y)*aura*(.47+.24*power+.23*full));
+        #include <colorspace_fragment>
+      }`
+  }))
+  root.add(glow)
+  root.userData.update=(t,power=0,tuned=0)=>{
     uniforms.time.value=t
     uniforms.power.value=T.MathUtils.clamp(power,0,1)
+    uniforms.tuned.value=T.MathUtils.clamp(tuned,0,12)
   }
   return root
 }

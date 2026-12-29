@@ -4,7 +4,7 @@ import {atmosphereNoise} from './sky.js'
 
 const turn=2*Math.PI,step=turn/12
 
-// The twelve sockets light clockwise from the top. Bevels, dial marks
+// The twelve sockets light clockwise from F♯ at the bottom. Bevels, dial marks
 // and both layers of the crystals share a mesh and a single material.
 function dial(uniforms){
   const parts=[]
@@ -31,7 +31,7 @@ function dial(uniforms){
   rail(3.995,.081,.274,gold)
   rail(3.94,.026,.328,0xa3ffff,-1)
   for(let i=0;i<12;i++){
-    const angle=-step*i
+    const angle=Math.PI-step*i
     const diamond=(w,h,d,z,c,n)=>add(new T.OctahedronGeometry(1)
       .scale(w,h,d).translate(0,4.42,z).rotateZ(angle),c,n)
     diamond(.35,i%3?.49:.55,.16,.326,blue)
@@ -304,7 +304,7 @@ export function createUniverse(scene,finish){
   const iris=shutter(uniforms)
   root.add(dial(uniforms),iris,planet(uniforms),galaxy(uniforms),stars(uniforms))
   return (t,tuned,opening,reduced)=>{
-    root.visible=tuned>=5
+    root.visible=tuned>=0
     if(!root.visible)return
     uniforms.clock.value=reduced?0:t
     uniforms.level.value=tuned

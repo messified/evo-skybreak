@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {stages} from './stages.js';
 
 // Tileable brush grain. The large dabs break up the verge, shorter strokes
 // catch light on the grass, and the fine grain gives the path a sandy finish.
@@ -37,9 +38,10 @@ function meadowGrain() {
   return tex;
 }
 
-export function createGround(scene, {height, rings, obstacles, spawn}) {
+export function createGround(scene, {height, rings, obstacles, spawn, stage=0}) {
   const {sin, cos, sqrt, hypot, PI, floor, min, max} = Math, tau = PI*2;
-  let seed = 0x19a3c10;
+  const {grass:meadow,leaf:blossom}=stages[stage];
+  let seed = 0x19a3c10 + 83*stage;
   const r = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   const range = (a,b) => a+(b-a)*r(), pick = a => a[floor(r()*a.length)];
   const smooth = THREE.MathUtils.smoothstep;
@@ -151,7 +153,7 @@ export function createGround(scene, {height, rings, obstacles, spawn}) {
   function lawnPoint(x,z) {
     const lane=trackDistance(x,z)-1.4-.104*sin(.67*z+x*.23)-.08*sin(.86*x-z*.34);
     const field=.14*sin(.5*x+.63*z)+.11*sin(.4*z-.26*x)+.14*sin(x*.86-z*.13)+.07*sin(x*1.73+z*1.12);
-    const leaf=col(0x159776).clone().lerp(col(0xaade4a),max(0,min(1,.46+field+range(-.045,.045))));
+    const leaf=col(meadow[0]).clone().lerp(col(meadow[1]),max(0,min(1,.46+field+range(-.045,.045))));
     const nx=height(x-.04,z)-height(x+.04,z),nz=height(x,z-.04)-height(x,z+.04);
     const inv=1/hypot(nx,.08,nz);
     return [x,height(x,z),z,nx*inv,.08*inv,nz*inv,1,leaf,lane,shade(x,z)];
@@ -400,7 +402,9 @@ export function createGround(scene, {height, rings, obstacles, spawn}) {
     }
   }
   function tree(x,y,z,R,H,red) {
-    const palette=red?[0x872057,0xf74350,0xffbd62]:[0x134162,0x11ac91,0xb6f26c];
+    const palette=!stage?(red?[0x872057,0xf74350,0xffbd62]:[0x134162,0x11ac91,0xb6f26c]):
+      red?[col(blossom).clone().multiplyScalar(.22),blossom,col(blossom).clone().lerp(col(0xffefd3),.56)]:
+        [col(meadow[0]).clone().multiplyScalar(.48),meadow[0],meadow[1]];
     const wood=0x754055;
     let trunk=hoop(x,y-.27,z,R*.52,10,.24);
     for(const [h,dx,w,c] of [[.105,-.05,.33,0x683349],[.24,-.108,.249,0x92504d],[.39,-.13,.227,0x91514c],[.53,-.038,.183,0x6f3b45],[.72,.155,.1,0x50264a]]){
@@ -441,8 +445,8 @@ export function createGround(scene, {height, rings, obstacles, spawn}) {
 
   // Low wildflowers, with pockets of denser colour under the landmarks.
   function grass(x,z,h,broad=false) {
-    const y=height(x,z)-.027,base=pick([0x127752,0x208447,0x459535]);
-    const tip=broad?pick([0x4de2ad,0x90ea80,0xb6ed45]):pick([0xc9ef65,0x8ee450,0x74da69,0xbdea68]);
+    const y=height(x,z)-.027,base=stage?meadow[0]:pick([0x127752,0x208447,0x459535]);
+    const tip=stage?meadow[1]:broad?pick([0x4de2ad,0x90ea80,0xb6ed45]):pick([0xc9ef65,0x8ee450,0x74da69,0xbdea68]);
     const light=.47+.53*shade(x,z);
     for(let i=0;i<(broad?8:5);i++) {
       const a=i*tau/5+r(),dx=sin(a),dz=cos(a),w=(broad?.191:.117)*h;
@@ -578,9 +582,17 @@ export function createGround(scene, {height, rings, obstacles, spawn}) {
   };
   pack(quartz,'Glacial quartz',prism);
   const orbs=pack(gems,'Hover stones',prism);
-  return (time,hero)=>{
+  function draw(time,hero){
     clock.value=time;
     if(hero)focus.value.set(hero.x,hero.y+1.18,hero.z);
     if(orbs)orbs.position.y=sin(time*2.05)*.092;
+  }
+  draw.dispose=()=>{
+    scene.remove(group);
+    const materials=new Set();
+    group.traverse(o=>{if(o.isMesh){o.geometry.dispose();materials.add(o.material)}});
+    for(const m of materials)m.dispose();
+    grain.dispose()
   };
+  return draw;
 }

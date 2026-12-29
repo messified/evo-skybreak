@@ -12,7 +12,9 @@
  box-shadow:inset 0 2px 0 #c7fcff38,inset 0 -5px 0 #05173573,0 16px 50px #001132b3;
  animation:in .22s ease-out
 }
-.tuneIndex{color:#88f7ff;font-size:clamp(12px,2vmin,15px);font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+.tuneIndex{color:#88f7ff;font-size:clamp(12px,2vmin,15px);font-weight:900;letter-spacing:.09em;text-transform:uppercase;overflow-wrap:anywhere}
+.tuneIndex span{display:inline-block;max-width:100%}
+.tuneIndex i{font-style:normal}
 .tuneIndex:before,.tuneIndex:after{content:"";display:inline-block;background:#ffd251;transform:rotate(45deg);width:.42em;height:.42em;vertical-align:.1em;margin:0 .68em}
 #tuneTitle{font-size:clamp(18px,5.55vw,32px);font-style:italic;text-transform:uppercase;font-weight:900;margin:.22em 0 0;line-height:1.07;text-shadow:0 3px 0 #00174066}
 .tuneDisplay{display:flex;align-items:center;justify-content:center;gap:9%;padding:12px 0}
@@ -29,7 +31,7 @@
 }
 .tuneListen:after{border-color:#8afaff;box-shadow:0 0 11px #17eaff8c;transform:translateX(var(--tuneOffset));transition:transform .07s}
 .tuneListen strong{font-size:calc(var(--disc)*.50);font-weight:900;letter-spacing:-.045em;text-shadow:0 3px 0 #02113c}
-.tuneListen small{font:400 .85em/1 "Times New Roman",serif;vertical-align:top;margin-left:.04em}
+.tuneListen small,#tuneTitle small{font:400 .85em/1 "Times New Roman",serif;vertical-align:top;margin-left:.04em}
 .tuneListen span{display:flex;align-items:center;gap:.31em;color:#bdfaff;font-size:calc(var(--disc)*.134);margin-top:.28em}
 .tuneWave{display:flex;align-items:center;gap:4%;flex:1;max-width:106px;height:calc(var(--disc)*.44);pointer-events:none}
 .tuneWave:last-child{transform:scaleX(-1)}
@@ -47,7 +49,7 @@
 .tuneRail:before{content:"";position:absolute;inset:-8px 0;background:repeating-linear-gradient(90deg,#afeaff5c 0 2px,transparent 2px 5%)}
 .tuneMark,.tuneKnob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:100%;aspect-ratio:1}
 .tuneMark{
- width:calc(var(--orb) + 12px);
+ left:var(--tuneTarget);width:calc(var(--orb) + 12px);
  border:5px solid #ffd039;background:#69470070;
  box-shadow:inset 0 0 0 2px #b57100,0 0 0 1px #fff297,0 0 18px #ffb000c4
 }
@@ -99,4 +101,12 @@
 @media(max-height:295px){
  .tunePanel{padding-block:7px;row-gap:5px}
  .tuneLabels{display:none}
+}
+@media(max-width:440px){
+ .tuneIndex{letter-spacing:.055em}
+ .tuneIndex:before,.tuneIndex:after{display:none}
+}
+@media(max-width:374px){
+ .tuneIndex i{display:none}
+ .tuneIndex span{display:block}
 }

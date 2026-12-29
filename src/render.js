@@ -2,6 +2,8 @@ import * as T from 'three';
 import {createHero} from './hero.js';
 import {createKey} from './key.js';
 import {createUniverse} from './universe.js';
+import {stages} from './stages.js';
+import {notes} from './tones.js';
 import {createSword} from './sword.js';
 import {createJetpack} from './jetpack.js';
 import {createAlien} from './aliens.js';
@@ -30,7 +32,7 @@ function texture(type){
   g.fill()}
  return new T.CanvasTexture(c)
 }
-export function createRenderer(canvas,state){
+export function createRenderer(canvas,state,campaign){
  const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'});
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.15,380);
  const lens=createLens(renderer,cam);
@@ -38,7 +40,15 @@ export function createRenderer(canvas,state){
  scene.add(new T.HemisphereLight(0xfffcf1,0xb7c7ff,1.86));
  const key=new T.DirectionalLight(0xffebcd,2.12);key.position.set(6,10,4);scene.add(key);
  const rim=new T.DirectionalLight(0x94edff,.85);rim.position.set(-6,3,-8);scene.add(rim);
- const skies=createSky(scene,cam),vista=createVista(scene),ground=createGround(scene,layout);
+ const skies=createSky(scene,cam),vista=createVista(scene);
+ let ground=createGround(scene,layout),terrain=layout.stage,previousLight=campaign.earned;
+ function setLight(){
+  const {sky}=stages[terrain];
+  scene.fog.color.set(terrain?sky[1]:0xb1e6ff);
+  key.color.set(0xffebcd).lerp(new T.Color(sky[1]),terrain ? .29:0);
+  rim.color.set(0x94edff).lerp(new T.Color(sky[0]),terrain ? .32:0)
+ }
+ setLight();
  const hero=createHero();scene.add(hero.root);
  const sword=createSword(scene,hero);
  const castShadow=createSunShadow(scene,renderer,hero.root);
@@ -110,7 +120,7 @@ export function createRenderer(canvas,state){
  const colors=[0xff3656,0x12ecff,0xffd530];
  const materials=colors.map(c=>basic(c)),core=basic(0xffffff);
  const haloMats=colors.map(color=>new T.SpriteMaterial({map:blur,color,opacity:.77,depthWrite:false,blending:T.AdditiveBlending}));
- const pad=new T.Group(),jet=state.jetpack;
+ const pad=new T.Group();let jet=state.jetpack;
  pad.position.set(jet.x,jet.y-1.3,jet.z);scene.add(pad);
  const pool=new T.Mesh(new T.CircleGeometry(1.45,40),basic(0x0c346e,{transparent:true,opacity:.77}));
  pool.rotation.x=-PI/2;pad.add(pool);
@@ -231,14 +241,15 @@ export function createRenderer(canvas,state){
   const crossing=win&&!reduced.matches&&outro<.39;
   const glide=win&&!reduced.matches?1.88*(1-(1-clamp(outro/.61))**2):0;
   const x=p.x+(end.x-p.x)*glide,z=p.z+(end.z-p.z)*glide;
-  const cheer=win&&outro>1.96;
+  const final=state.stage===notes.length-1,turnAt=final?1.96:.69;
+  const cheer=win&&outro>turnAt;
   goal.scale.setScalar(2.75*(1+.43*T.MathUtils.smoothstep(outro,.21,.39)));
   const reveal=reduced.matches?0:1-T.MathUtils.smoothstep(intro,.06,1);
   const finish=reduced.matches?0:T.MathUtils.smoothstep(outro,1.78,3.15);
   const approach=win?T.MathUtils.smoothstep(outro,0,.74)*(1-T.MathUtils.smoothstep(outro,1.7,2.58)):0;
   hero.root.position.set(x-approach*.48,p.y-approach*.37,z);
   hero.root.rotation.order='YXZ';
-  hero.root.rotation.y=cheer?Math.atan2(sin(p.angle),cos(p.angle))*Math.exp(-max(0,outro-1.96)*7):p.angle;
+  hero.root.rotation.y=cheer?Math.atan2(sin(p.angle),cos(p.angle))*Math.exp(-max(0,outro-turnAt)*7):p.angle;
   hero.root.rotation.x=cheer?0:p.pitch;
   hero.root.rotation.z=cheer?0:p.bank;
   pack.root.visible=p.equipped;
@@ -269,7 +280,8 @@ export function createRenderer(canvas,state){
   sparks.rotation.z=t*.68;
   const ready=p.move<.02&&!p.air&&!p.cool&&!p.slash&&!state.points;
   hero.update(t,{...p,dt,reduced:reduced.matches,move:cheer?0:p.move,air:!cheer&&p.air,attack:p.cool>0&&!win?1-p.cool/p.period:0,hurt:p.hurt*2,victory:cheer,menu:!win&&ready});
-  sword.equip(t,p,!!state.done);
+  const lit=win&&!reduced.matches?T.MathUtils.lerp(previousLight,campaign.earned,T.MathUtils.smoothstep(outro,.06,.67)):campaign.earned;
+  sword.equip(t,p,!!state.done,lit);
   shadowHero.visible=hypot(x,z)<25.8&&p.h<5;
   if(shadowHero.visible)shadowHero.move(x,z,max(.95,1.88-p.h*.26));
   castShadow(p,quality);
@@ -348,16 +360,17 @@ export function createRenderer(canvas,state){
   }
   const strike=sword.closeUp(cam,p,!!state.done,reduced.matches);
   cam.updateMatrixWorld();
-  finalKey(outro,reduced.matches);
-  universe(t,state.tuned,T.MathUtils.smoothstep(outro,.9,2.24),reduced.matches);
+  finalKey(final?outro:0,reduced.matches);
+  universe(t,p.jetpack&&p.z< -49?campaign.earned:-1,final?T.MathUtils.smoothstep(outro,.9,2.24):0,reduced.matches);
   course(t,reduced.matches);lighthouse(t,state,0);shockwave(t,state,reduced.matches);
-  skies(t,p,reduced.matches);vista(t,p,reduced.matches);ground(t,p,reduced.matches);direct(p);
+  skies(t,p,reduced.matches,terrain);vista(t,p,reduced.matches);ground(t,p,reduced.matches);direct(p);
   if(strike>.48)target.hidden=true;
   lens.draw(scene,cam.position.distanceTo(point.set(x,p.y+1,z)),clamp(boostFov/6+1.6*strike*(1-strike)),high,impact*motion)
  }
  // Render an enlarged view of the actual sword on demand. Reuse the
  // game's WebGL context so phones don't need a second graphics buffer.
- function inspect(canvas,reverse){
+ function inspect(canvas,reverse,count=campaign.earned){
+  sword.blade.userData.update(elapsed,0,count);
   const camera=new T.OrthographicCamera(-1.12,1.12,.405,-.405,.1,10);
   camera.position.z=4;
   const gallery=new T.Scene(),model=sword.blade.clone();
@@ -368,12 +381,33 @@ export function createRenderer(canvas,state){
   canvas.getContext('2d').drawImage(renderer.domElement,0,0,canvas.width,canvas.height);
   draw(0)
  }
- return {draw,inspect,reset(recovered=false){
+ // A small, short-lived pitch label also gives feedback with sound off.
+ function showPitch(alien,label){
+  point.set(alien.x,alien.y+1.86,alien.z).project(cam);
+  if(point.z>1||point.z< -1||Math.abs(point.x)>.99||Math.abs(point.y)>.95)return;
+  const badge=document.createElement('span');
+  badge.className='alienTone';
+  badge.textContent='♪ '+label;
+  badge.style.left=clamp((point.x+1)*width*.5,34,width-34)+'px';
+  badge.style.top=clamp((1-point.y)*H*.5,64,H-30)+'px';
+  document.getElementById('gameui').append(badge);
+  badge.animate([{opacity:0},{opacity:1,offset:.09},{opacity:1,offset:.63},
+    {opacity:0,translate:reduced.matches?'0':'0 -32px'}],{duration:810}).onfinish=()=>badge.remove()
+ }
+ return {draw,inspect,showPitch,reset(recovered=false){
+   document.querySelectorAll('.alienTone').forEach(b=>b.remove());
+   if(terrain!==layout.stage){
+    ground.dispose();terrain=layout.stage;ground=createGround(scene,layout);setLight();
+    rings.forEach((o,i)=>{const r=state.pickups[i];o.sh.move(r.x-.16,r.z-.11)})
+   }
+   jet=state.jetpack;pad.position.set(jet.x,jet.y-1.3,jet.z);
+   previousLight=campaign.earned;
    detail.reset();
    for(const o of rings){o.caught=-1;o.root.scale.setScalar(1)}
    transfers.length=parts.length=0;shake=intro=outro=look=boostFov=attach=pan=run=roll=impact=0;snap=true;
    if(recovered)intro=attach=1
   },event(kind,origin){
+   if(kind==='note')previousLight=campaign.earned;
    if(!reduced.matches){
     detail.event(kind,origin);
     if(kind==='pickup'&&!origin.aerial)rings[origin.i].caught=elapsed

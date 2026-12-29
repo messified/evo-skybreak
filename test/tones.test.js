@@ -32,54 +32,58 @@ function demo(manualTuning,collectAll=false){
  return {...world,drive,log:name=>events.filter(e=>e.name===name)}
 }
 
-test('optional gold never changes the twelve automatic unlocks',()=>{
+test('early and late launches earn the same single note at the finish',()=>{
  for(const collectAll of [false,true]){
   const {state:s,drive,log}=demo(false,collectAll);
   drive();
   assert.equal(s.done,'won');
   assert.equal(s.points,20);
   assert.equal(log('tune').length,0);
-  const locks=log('note');
-  assert.deepEqual(locks.map(e=>e.tuned),[1,2,3,4,5,6,7,8,9,10,11,12]);
-  assert.deepEqual(locks.slice(0,5).map(e=>e.points),[1,2,4,6,collectAll?19:8]);
-  assert.equal(locks[4].actor,s.jetpack);
-  assert.deepEqual(locks.slice(5,11).map(e=>e.passed),[1,2,3,4,5,6]);
-  assert.equal(locks.at(-1).actor,s.pickups.at(-1))
+  assert.equal(log('jetpack')[0].points,collectAll?19:8);
+  assert.equal(log('jetpack')[0].tuned,0);
+  assert.ok(log('gate').every(e=>e.tuned===0));
+  assert.equal(log('note').length,1);
+  assert.deepEqual(log('note')[0],{name:'note',actor:s.pickups.at(-1),points:20,passed:6,tuned:1,tuning:0})
  }
 });
 
-test('manual challenges freeze the simulation until a single lock launches or wins',()=>{
+test('only the final ring freezes the simulation until the stage note is tuned',()=>{
  const {state:s,drive,advance,log,lockTone,reset}=demo(true);
  assert.equal(lockTone(),false);
- for(const n of [5,12]){
-  drive();
-  assert.equal(s.done,'');
-  assert.equal(s.tuning,n);
-  assert.equal(s.tuned,n-1);
-  assert.equal(s.player.jetpack,n===12);
-  assert.equal(s.jetpack.active,n===5);
-  assert.equal(s.pickups.at(-1).taken,false);
-  assert.equal(log('tune').at(-1).actor,s.player);
-  const before=structuredClone(s);
-  for(let i=0;i<60;i++)advance(1/60,{x:1,z:-1,fire:true,jump:true,slash:true,super:true});
-  assert.deepEqual(s,before);
-  assert.equal(lockTone(),true);
-  assert.equal(lockTone(),false);
-  assert.equal(s.tuning,0);
-  assert.equal(s.tuned,n);
-  assert.equal(s.time,before.time);
-  assert.equal(s.points,before.points+Number(n===12));
-  assert.equal(s.player.armor,before.player.armor);
-  assert.equal(s.player.jetpack,true);
-  assert.equal(log('jetpack').length,1)
- }
+ drive();
+ assert.equal(s.done,'');
+ assert.equal(s.tuning,1);
+ assert.equal(s.tuned,0);
+ assert.equal(s.player.jetpack,true);
+ assert.equal(s.jetpack.active,false);
+ assert.equal(s.pickups.at(-1).taken,false);
+ assert.equal(log('tune')[0].actor,s.player);
+ assert.equal(log('note').length,0);
+ assert.equal(log('jetpack').length,1);
+ const before=structuredClone(s);
+ for(let i=0;i<60;i++)advance(1/60,{x:1,z:-1,fire:true,jump:true,slash:true,super:true});
+ assert.deepEqual(s,before);
+ assert.equal(lockTone(),true);
+ assert.equal(lockTone(),false);
+ assert.equal(s.tuning,0);
+ assert.equal(s.tuned,1);
+ assert.equal(s.time,before.time);
+ assert.equal(s.points,before.points+1);
+ assert.equal(s.player.armor,before.player.armor);
  assert.equal(s.done,'won');
  assert.equal(log('won').length,1);
  assert.equal(log('pickup').length,20);
- assert.equal(log('note').length,12);
- assert.deepEqual(log('tune').map(e=>e.tuning),[5,12]);
+ assert.equal(log('note').length,1);
+ assert.deepEqual(log('tune').map(e=>e.tuning),[1]);
  reset();
+ assert.equal(s.stage,0);
  assert.equal(s.tuned,0);
  assert.equal(s.tuning,0);
  assert.equal(lockTone(),false)
+});
+
+test('only valid note indexes can start a stage',()=>{
+ const world=createWorld();
+ for(const n of [-1,12,.2,NaN,'1'])assert.throws(()=>world.reset(n),RangeError);
+ assert.equal(world.state.stage,0)
 });

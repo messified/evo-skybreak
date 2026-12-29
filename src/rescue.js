@@ -1,5 +1,7 @@
 import {enemies, rings, skyCourse, launchCost} from './layout.js';
-import {islandNotes,launchNote,challengeAt} from './tones.js';
+import {stages} from './stages.js';
+import {notes} from './tones.js';
+import {atFinal} from './world.js';
 
 const key='skybreak-rescue-v1';
 const lifetime=30*60*1000;
@@ -21,15 +23,15 @@ function snapshot(s){
  if(s.level!==(p.jetpack?2:1)||s.pickups.at(-1).taken||
     s.points!==s.pickups.filter(r=>r.taken).length||
     s.kills!==s.aliens.filter(e=>e.hp===0).length)return null;
+ const {stage,tuned,tuning}=s;
+ if(!count(stage,notes.length-1)||tuned!==stage)return null;
  if(p.jetpack){
-  if(!p.air||s.points<launchCost||Math.abs(p.x)>15||!range(p.z,rings.at(-1)[1],0))return null;
+  // The flight controller allows five units of travel behind this pad.
+  // Read the saved stage, since the menu may be showing another island.
+  const back=(stages[stage].pad?.[1]??-5)+5;
+  if(!p.air||s.points<launchCost||Math.abs(p.x)>15||!range(p.z,s.pickups.at(-1).z,back))return null;
  }else if(s.passed!==0||Math.hypot(p.x,p.z)>26)return null;
- // Older saves predate the circle. Their gold and hoop counts determine
- // exactly which notes have been earned, without replaying pickup events.
- const tuned=p.jetpack?launchNote+s.passed:islandNotes(s.points);
- const tuning=s.tuning===undefined?0:s.tuning;
- if(s.tuned!==undefined&&s.tuned!==tuned)return null;
- if(tuning!==0&&(tuning!==tuned+1||tuning!==challengeAt(s)))return null;
+ if(tuning!==0&&(tuning!==stage+1||!atFinal(s)))return null;
  for(const r of s.pickups){
   if(!position(r)||!flag(r.taken)||!flag(r.inSky??false))return null;
  }
@@ -40,7 +42,7 @@ function snapshot(s){
  }
  const {x,y,z,h,air,angle,hp,armor,power,flight,jetpack,jetJump}=p;
  return {
-  time:s.time,level:s.level,points:s.points,kills:s.kills,passed:s.passed,tuned,tuning,
+  time:s.time,level:s.level,points:s.points,kills:s.kills,passed:s.passed,stage,tuned,tuning,
   player:{x,y,z,h,air,angle,hp,armor,power,flight,jetpack,jetJump},
   pickups:s.pickups.map(r=>({x:r.x,y:r.y,z:r.z,taken:r.taken,inSky:!!r.inSky})),
   aliens:s.aliens.map(e=>({x:e.x,y:e.y,z:e.z,ox:e.ox,oz:e.oz,oy:e.flying?e.oy:0,
@@ -60,16 +62,31 @@ export function createRescue(getStorage=()=>window.localStorage){
    return true;
   }catch{return false}
  }
- function restore(state){
-  let run;
+ function read(){
   try{
    const raw=getStorage().getItem(key);
-   if(!raw)return false;
+   if(!raw)return null;
    const {savedAt,run:data}=JSON.parse(raw);
    const age=Date.now()-savedAt;
-   if(Number.isFinite(savedAt)&&age>=0&&age<lifetime)run=snapshot(data);
+   if(Number.isFinite(savedAt)&&age>=0&&age<lifetime){
+    // The original island and flight now form stage zero. Its old pad
+    // challenge disappears, and its final challenge now earns F♯.
+    if(data.stage===undefined){
+     data.stage=data.tuned=0;
+     data.tuning=data.tuning===12?1:0
+    }
+    const run=snapshot(data);
+    if(run)return run
+   }
   }catch{}
-  if(!run){forget();return false}
+  forget();return null
+ }
+ function stage(){
+  return read()?.stage??null
+ }
+ function restore(state){
+  const run=read();
+  if(!run||run.stage!==state.stage)return false;
   // Preserve the object identities already held by the renderer.
   const {time,level,kills,points,passed,tuned,tuning,player,pickups,aliens}=run;
   Object.assign(state,{time,level,kills,points,passed,tuned,tuning,done:'',shock:null});
@@ -83,5 +100,5 @@ export function createRescue(getStorage=()=>window.localStorage){
   state.aliens.forEach((e,i)=>Object.assign(e,aliens[i],{dead:aliens[i].hp?0:1,hit:0,move:0,wind:0}));
   return true;
  }
- return {save,restore,forget};
+ return {save,stage,restore,forget};
 }

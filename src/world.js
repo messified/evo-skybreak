@@ -1,5 +1,5 @@
 import {rings,enemies,obstacles,spawn,height,jetpad,flightHeight,skyCourse,launchCost,jumpCost} from './layout.js';
-import {islandNotes,launchNote,challengeAt} from './tones.js';
+import {notes} from './tones.js';
 const {hypot,min,max,sin,cos,atan2}=Math;
 export const clamp=(x,a=0,b=1)=>max(a,min(x,b));
 export const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
@@ -17,6 +17,13 @@ function constrain(body,r){
 }
 const smooth=u=>u*u*(3-2*u);
 export const flightTarget=state=>state.gates[state.passed]??state.pickups.at(-1);
+// Use the ring in the run, even if the active layout has not yet been
+// selected while checking an interrupted flight.
+export function atFinal({player:p,passed,pickups}){
+ const end=pickups.at(-1);
+ return p.jetpack&&passed===skyCourse.length&&!end.taken&&
+  Math.abs(p.y+1.19-end.y)<=1.3&&dist(p,end)<=2.1
+}
 
 // The missing gold traces a path between hoops. No duplicates are created,
 // so either the early launch or the island detour can yield a perfect run.
@@ -93,10 +100,11 @@ function fly(state,p,dt,input){
 }
 export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
  const state={};
- function reset(){
+ function reset(stage=0){
+  if(!Number.isInteger(stage)||stage<0||stage>=notes.length)throw new RangeError('Invalid stage');
   const [x,z]=spawn;
   Object.assign(state,{time:0,kills:0,points:0,level:1,done:'',player:{x,z,y:height(x,z),vx:0,vz:0,vy:0,h:0,air:false,angle:.12,move:0,stride:0,hp:5,immune:1,hurt:0,cool:0,power:0,equipped:false,jetpack:false,jetJump:false,flight:0,boost:0,thrust:0,bank:0,pitch:0},
-   tuned:0,tuning:0,shock:null,jetpack:{x:jetpad[0],z:jetpad[1],y:height(...jetpad)+1.45,active:false},
+   stage,tuned:stage,tuning:0,shock:null,jetpack:{x:jetpad[0],z:jetpad[1],y:height(...jetpad)+1.45,active:false},
    passed:0,gates:skyCourse.map(([x,y,z],i)=>({x,y,z,i,taken:false,stamp:0})),
    pickups:rings.map(([x,z],i)=>{
     const aerial=i===rings.length-1;
@@ -110,21 +118,14 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
  function pickup(ring){
   ring.taken=true;state.points++;onEvent('pickup',ring)
  }
- function note(actor){
-  state.tuned++;onEvent('note',actor)
- }
  function lockTone(){
-  const n=state.tuning,p=state.player;
-  if(!n||state.done||n!==state.tuned+1||n!==challengeAt(state))return false;
+  const n=state.tuning;
+  if(n!==state.stage+1||state.done||!atFinal(state))return false;
   state.tuning=0;
-  if(n===launchNote){
-   note(state.jetpack);
-   launch(state,p,onEvent)
-  }else{
-   const final=state.pickups.at(-1);
-   pickup(final);note(final);
-   state.done='won';onEvent('won',p)
-  }
+  const final=state.pickups.at(-1);
+  pickup(final);
+  state.tuned=n;onEvent('note',final);
+  state.done='won';onEvent('won',state.player);
   return true
  }
  function defeat(e){
@@ -282,7 +283,7 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
   if(p.jetpack&&gate&&p.z-gate.z<=.32&&Math.abs(p.x-gate.x)<2.1&&Math.abs(p.y+1.19-gate.y)<1.3){
    gate.taken=true;gate.stamp=state.time;state.passed++;
    p.boost=max(p.boost,.46);
-   onEvent('gate',gate);note(gate)
+   onEvent('gate',gate)
   }
   for(const ring of state.pickups){
    if(ring.taken||ring.aerial)continue;
@@ -291,22 +292,20 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
    }else if(dist(ring,p)>(p.power>0?2.55:1.53))continue;
    pickup(ring);
    if(p.jetpack)continue;
-   if(islandNotes(state.points)>state.tuned)note(ring);
    if(state.points===1){p.equipped=true;onEvent('equip',p)}
    if(state.points===jumpCost)onEvent('jumpready',p);
    if(state.points===launchCost){state.jetpack.active=true;onEvent('ready',state.jetpack)}
    if(state.points%5===0){p.power=6;p.hp=min(5,p.hp+1);onEvent('power',p)}
   }
-  // Leave the pad active or the final gold unclaimed until the player
-  // locks its pitch. Advancing a paused challenge is a no-op.
-  state.tuning=challengeAt(state);
-  if(state.tuning){
+  if(state.jetpack.active&&dist(p,state.jetpack)<1.65)launch(state,p,onEvent);
+  // Each stage earns one note at its final gold, after the island and flight.
+  if(atFinal(state)){
+   state.tuning=state.stage+1;
    if(manualTuning){
     p.slash=p.jumpBuffer=0;p.slashTarget=null;
     onEvent('tune',p);return
    }
-   lockTone();
-   if(state.done)return
+   lockTone();return
   }
   for(const e of state.aliens){
    if(e.hp<=0){e.dead=min(1,e.dead+dt*2.2);continue}

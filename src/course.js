@@ -78,6 +78,7 @@ export function createCourse(scene,state,star){
    const age=g.taken?state.time-g.stamp:0,fade=clamp(1-age/.33);
    o.root.visible=lead<=3&&fade>0&&(!reduced||!g.taken);
    if(!o.root.visible)continue;
+   o.root.position.set(g.x,g.y,g.z);
    const charged=lead===0;
    o.root.scale.setScalar(1+(1-fade)*.59);
    o.mat.uniforms.clock.value=reduced?0:t;

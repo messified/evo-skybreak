@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#071d49"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="EVO">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Play EVO Skybreak, a 3D island adventure. Swipe to swing your sword, fly through power rings and tune twelve notes to unlock the universe.">
+<meta name="description" content="Play EVO Skybreak, a 3D island adventure. Explore twelve levels on the circle of fifths. Tune each note to light up EVO’s engraved sword and unlock the universe.">
 <meta property="og:title" content="EVO Skybreak">
 <meta property="og:description" content="Charge your jetpack, wield an engraved sword and tune the universe key. Play in your browser.">
 <meta property="og:type" content="website">
@@ -37,7 +37,7 @@
 </g>
 <path fill="#fff" d="m450 1 4 22 22 6-22 4-6 23-4-22-22-6 22-4z"/>
 </svg>
-<div class="mission"><span class="gold"></span>Find 12 notes. Unlock the universe!</div>
+<button id="levels" class="mission" aria-label="Choose a level on the circle of fifths"><span class="gold"></span><span id="stageName">Level 1 · F♯ · Spark Island</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="3"><path d="m4 7 6 6 6-6"/></svg></button>
 <div class="calls"><button id="launch" class="primary" disabled><svg><use href="#play"/></svg><span id="startText">Loading</span></button><button id="help" class="orb" aria-label="How to play">?</button></div>
 </section>
 </div>
@@ -67,7 +67,7 @@
 <div id="kicker"></div><h1 id="headline"></h1><div id="details"></div>
 <button id="lefty" type="button" role="switch" aria-checked="false">Left-handed controls<span aria-hidden="true"></span></button>
 <button id="proceed" class="primary"></button>
-<div class="row"><button class="text" id="back">Back</button><button class="text" id="inspect">Sword</button><button class="text" id="keyInfo">Key</button><button class="text" id="restart">Restart</button></div>
+<div class="row"><button class="text" id="back">Back</button><button class="text" id="inspect">Sword</button><button class="text" id="keyInfo">Levels</button><button class="text" id="restart">Restart</button></div>
 </div></div>
 <div id="tuner" hidden></div>
 <div id="problem" hidden></div>

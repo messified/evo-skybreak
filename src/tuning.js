@@ -1,3 +1,11 @@
+// Each level pairs a rail minimum with a starting pitch, both in cents.
+// Keep the scale constant so a given drag always changes pitch equally.
+const span=140;
+const settings=[
+ [-70,-53],[-46,68],[-86,-60],[-56,58],[-98,-79],[-40,83],
+ [-78,-49],[-52,74],[-90,-69],[-62,60],[-100,-88],[-44,85]
+];
+
 export function createTuner(parent,{sound,complete,back}){
  parent.classList.add('tuneStage');
  const wave='<span class="tuneWave" aria-hidden="true">'+[10,26,42,18,32,68,100,56,30,48,25,12]
@@ -5,7 +13,7 @@ export function createTuner(parent,{sound,complete,back}){
  parent.innerHTML=`
   <section class="tunePanel" role="dialog" aria-modal="true" aria-labelledby="tuneTitle" aria-describedby="tuneHint">
    <header>
-    <div class="tuneIndex"></div>
+    <div class="tuneIndex"><span></span><i> · </i><span></span></div>
     <h2 id="tuneTitle"></h2>
    </header>
    <div class="tuneDisplay">
@@ -22,7 +30,7 @@ export function createTuner(parent,{sound,complete,back}){
     <div id="tuneHint" role="status"></div>
     <div class="tuneControl">
      <div class="tuneRail" aria-hidden="true"><i class="tuneMark"></i><i class="tuneKnob"></i></div>
-     <input class="tuneSlide" type="range" min="-100" max="100" step="1" aria-describedby="tuneHint">
+     <input class="tuneSlide" type="range" step="1" aria-describedby="tuneHint">
     </div>
     <div class="tuneLabels" aria-hidden="true"><span>Lower</span><span>Higher</span></div>
     <div class="tuneActions">
@@ -37,12 +45,13 @@ export function createTuner(parent,{sound,complete,back}){
  const get=selector=>parent.querySelector(selector);
  const listen=get('.tuneListen'),slide=get('.tuneSlide'),assist=get('.tuneAssist'),leave=get('.tuneBack');
  const hint=get('#tuneHint'),rail=get('.tuneRail'),knob=get('.tuneKnob');
- let value=0,lastTone=0,timer=0,closed=true,dragging=false;
+ let low=-70,value=0,lastTone=0,timer=0,closed=true,dragging=false;
+ const railX=cents=>(cents-low)*100/span+'%';
  function paint(cents){
   value=cents;
   slide.value=cents;
   slide.setAttribute('aria-valuetext',cents?Math.abs(cents)+' cents '+(cents<0?'low':'high'):'In tune');
-  parent.style.setProperty('--tuneX',(50+cents/2)+'%');
+  parent.style.setProperty('--tuneX',railX(cents));
   parent.style.setProperty('--tuneOffset',cents*.24+'%')
  }
  function hit(){
@@ -61,7 +70,7 @@ export function createTuner(parent,{sound,complete,back}){
   if(closed){slide.value=value;return}
   // Keep at least a fingertip-sized target, even on the smallest phones.
   // A quick drag can cross it between two events without landing inside.
-  const margin=Math.max(13,Math.min(22,4400/rail.clientWidth));
+  const margin=Math.max(9,Math.min(17,22*span/rail.clientWidth));
   if(Math.abs(cents)<=margin||(crossing&&cents*value<0)){hit();return}
   paint(cents);
   const now=performance.now();
@@ -98,29 +107,37 @@ export function createTuner(parent,{sound,complete,back}){
   }else if(key==='Escape')leave.click();
   else if(key==='Enter'&&e.target===slide)hit();
   else if(['ArrowRight','ArrowUp','ArrowLeft','ArrowDown'].includes(key)){
-   const delta=key==='ArrowLeft'||key==='ArrowDown'?-10:10;
-   change(Math.max(-100,Math.min(100,value+delta)))
+   const delta=key==='ArrowLeft'||key==='ArrowDown'?-7:7;
+   change(Math.max(low,Math.min(low+span,value+delta)))
   }else return;
   e.preventDefault();e.stopPropagation()
  });
- return function show(note,index){
+ return function show(note,index,name=''){
   clearTimeout(timer);
   closed=false;dragging=false;lastTone=-Infinity;
   parent.classList.remove('tuneHit');
-  get('.tuneIndex').textContent='Note '+index+' of 12';
-  get('#tuneTitle').textContent=index===5?'Unlock the launch pad':index===12?'Open the universe':'Tune the note';
-  const label=listen.querySelector('strong');
-  label.textContent=note[0];
-  if(note.length>1){
-   const accidental=document.createElement('small');
-   accidental.textContent=note.slice(1);
-   label.append(accidental)
+  get('.tuneIndex span').textContent='Level '+index+' of 12';
+  get('.tuneIndex i').hidden=!name;
+  get('.tuneIndex span:last-child').textContent=name;
+  const title=get('#tuneTitle');
+  for(const label of [title,listen.querySelector('strong')]){
+   label.textContent=(label===title?'Tune ':'')+note[0];
+   if(note.length>1){
+    const accidental=document.createElement('small');
+    accidental.textContent=note.slice(1);
+    label.append(accidental)
+   }
   }
   const pitch=note.replace('♭',' flat').replace('♯',' sharp');
   listen.setAttribute('aria-label','Listen to '+pitch);
   slide.setAttribute('aria-label','Tune to '+pitch);
   hint.innerHTML='Slide the <b>blue orb</b> to the <b>gold ring</b>.';
-  paint(index%2?-72:72);
+  const [minimum,start]=settings[index-1];
+  low=minimum;
+  slide.min=low;
+  slide.max=low+span;
+  parent.style.setProperty('--tuneTarget',railX(0));
+  paint(start);
   slide.focus({preventScroll:true})
  }
 }
