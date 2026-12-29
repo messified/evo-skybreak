@@ -1,7 +1,17 @@
 // A look holds sRGB color values. Null restores the original hand-painted
 // finish for a part, and -1 removes the glasses.
 export const parts=['armor','hair','glow','glasses','skin'];
-const key='skybreak-look-v1';
+export const names={evo:'EVO',scarlett:'Scarlett'};
+const heroKey='skybreak-hero-v1';
+// Preserve existing players' EVO colors under the original key.
+const lookKey=hero=>hero==='scarlett'?'skybreak-scarlett-look-v1':'skybreak-look-v1';
+export function loadHero(storage=()=>window.localStorage){
+ try{return storage().getItem(heroKey)==='scarlett'?'scarlett':'evo'}catch{return 'evo'}
+}
+export function saveHero(hero,storage=()=>window.localStorage){
+ if(hero!=='evo'&&hero!=='scarlett')return false;
+ try{storage().setItem(heroKey,hero);return true}catch{return false}
+}
 const paint=[
  ['Silver',0xdeeaff],['Gold',0xffb52b],['Crimson',0xed2245],
  ['Tangerine',0xff6e1f],['Orchid',0xfc59c4],['Violet',0x8541ef],
@@ -18,6 +28,14 @@ export const palettes={
   ['Honey',0xd99b69],['Bronze',0xc38158],['Copper',0xb56847],['Umber',0x905232],
   ['Walnut',0x733f2c],['Mahogany',0x583024],['Ebony',0x3d231c]]
 };
+const angel={
+ ...palettes,
+ armor:[['Ivory pearl',null,'linear-gradient(145deg,#fff,#fff2dc 41%,#ffc45b 56%,#fff8df 69%,#c4a1a2)'],...paint],
+ hair:[['Wild rose',null,'linear-gradient(150deg,#ff9863,#e61941 48%,#630832)'],...palettes.hair.slice(1)],
+ glow:[['Rose',null,'#ff4162'],...palettes.glow.slice(1)],
+ glasses:[['No glasses',null,'#132c52'],['Midnight',0x121326],...paint.slice(0,9)]
+};
+export const colorsFor=hero=>hero==='scarlett'?angel:palettes;
 export function cleanLook(input){
  const result={};
  for(const part of parts){
@@ -26,15 +44,15 @@ export function cleanLook(input){
  }
  return result
 }
-export function shuffleLook(random=Math.random){
+export function shuffleLook(random=Math.random,hero='evo'){
  return Object.fromEntries(parts.map(part=>{
-  const list=palettes[part],index=Math.floor(random()*list.length);
+  const list=colorsFor(hero)[part],index=Math.floor(random()*list.length);
   return [part,list[index][1]]
  }))
 }
-export function loadLook(storage=()=>window.localStorage){
- try{return cleanLook(JSON.parse(storage().getItem(key)))}catch{return cleanLook()}
+export function loadLook(storage=()=>window.localStorage,hero='evo'){
+ try{return cleanLook(JSON.parse(storage().getItem(lookKey(hero))))}catch{return cleanLook()}
 }
-export function saveLook(look,storage=()=>window.localStorage){
- try{storage().setItem(key,JSON.stringify(cleanLook(look)));return true}catch{return false}
+export function saveLook(look,storage=()=>window.localStorage,hero='evo'){
+ try{storage().setItem(lookKey(hero),JSON.stringify(cleanLook(look)));return true}catch{return false}
 }

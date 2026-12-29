@@ -1,6 +1,9 @@
 import * as T from 'three';
 import {createHero} from './hero.js';
 import {createFitting} from './fitting.js';
+import {createWings} from './wings.js';
+import {createCharlie} from './charlie.js';
+import {createFollower} from './follow.js';
 import {createKey} from './key.js';
 import {createUniverse} from './universe.js';
 import {stages} from './stages.js';
@@ -77,6 +80,21 @@ export function createRenderer(canvas,state,campaign){
   };m.move(x,z);return m
  }
  const shadowHero=shadow(0,0,2.65);
+ const follower=createFollower();
+ let angel=false,wings,cat,catShade;
+ function setLook(look){
+  hero.setLook(look);
+  angel=look.hero==='scarlett';
+  if(angel&&!cat){
+   wings=createWings(hero);
+   cat=createCharlie();scene.add(cat.root);cat.root.scale.setScalar(1.12);
+   catShade=shadow(0,0,1.12)
+  }
+  if(cat){
+   wings.root.visible=cat.root.visible=angel;
+   catShade.visible=false;follower.reset()
+  }
+ }
  const aliens=state.aliens.map((e,i)=>{let ai=createAlien(i);scene.add(ai.root);return {...ai,shade:shadow(e.x,e.z,2.5)}});
  const ringGeo=new T.TorusGeometry(.77,.146,18,64);
  const ringMat=new T.ShaderMaterial({
@@ -280,7 +298,19 @@ export function createRenderer(canvas,state,campaign){
   }
   sparks.rotation.z=t*.68;
   const ready=p.move<.02&&!p.air&&!p.cool&&!p.slash&&!state.points;
-  hero.update(t,{...p,dt,reduced:reduced.matches,move:cheer?0:p.move,air:!cheer&&p.air,attack:p.cool>0&&!win?1-p.cool/p.period:0,hurt:p.hurt*2,victory:cheer,menu:!win&&ready});
+  const pose={...p,dt,reduced:reduced.matches,move:cheer?0:p.move,air:!cheer&&p.air,attack:p.cool>0&&!win?1-p.cool/p.period:0,hurt:p.hurt*2,victory:cheer,menu:!win&&ready};
+  hero.update(t,pose);
+  if(angel){
+   wings.update(t,pose);
+   const side=cam.aspect<.96&&!document.body.classList.contains('lefty')?-1:1;
+   const leader=win?{...p,x:hero.root.position.x,y:hero.root.position.y,z:hero.root.position.z,vx:0,vz:0}:p;
+   const pet=follower.step(t,dt,leader,cheer,reduced.matches,side);
+   cat.root.position.set(pet.x,pet.y+pet.lift,pet.z);
+   cat.root.rotation.y=pet.angle;
+   cat.update(t,{dt,move:pet.move,flight:pet.flight,victory:cheer,reduced:reduced.matches});
+   catShade.visible=!p.jetpack&&p.h<3;
+   if(catShade.visible)catShade.move(pet.x,pet.z,1.16-pet.lift*.86)
+  }
   const lit=win&&!reduced.matches?T.MathUtils.lerp(previousLight,campaign.earned,T.MathUtils.smoothstep(outro,.06,.67)):campaign.earned;
   sword.equip(t,p,!!state.done,lit);
   shadowHero.visible=hypot(x,z)<25.8&&p.h<5;
@@ -360,6 +390,10 @@ export function createRenderer(canvas,state,campaign){
    cam.lookAt(end.x,end.y+.32-.43*finish,end.z-6);
   }
   const strike=sword.closeUp(cam,p,!!state.done,reduced.matches);
+  if(angel){
+   cat.root.visible=strike<.35;
+   if(!cat.root.visible)catShade.visible=false
+  }
   cam.updateMatrixWorld();
   finalKey(final?outro:0,reduced.matches);
   universe(t,p.jetpack&&p.z< -49?campaign.earned:-1,final?T.MathUtils.smoothstep(outro,.9,2.24):0,reduced.matches);
@@ -397,10 +431,10 @@ export function createRenderer(canvas,state,campaign){
  }
  let fitting;
  return {draw,inspect,showPitch,
-  setLook(look){hero.setLook(look)},
-  preview(canvas,look,angle,t,dt){
+  setLook,
+  preview(canvas,look,angle,t,dt,view,wave){
    fitting??=createFitting(renderer,campaign,reduced);
-   fitting.preview(canvas,look,angle,t,dt)
+   fitting.preview(canvas,look,angle,t,dt,view,wave)
   },
   endPreview(){fitting?.endPreview()},
   reset(recovered=false){
@@ -411,11 +445,13 @@ export function createRenderer(canvas,state,campaign){
    }
    jet=state.jetpack;pad.position.set(jet.x,jet.y-1.3,jet.z);
    previousLight=campaign.earned;
+   follower.reset();
    detail.reset();
    for(const o of rings){o.caught=-1;o.root.scale.setScalar(1)}
    transfers.length=parts.length=0;shake=intro=outro=look=boostFov=attach=pan=run=roll=impact=0;snap=true;
    if(recovered)intro=attach=1
   },event(kind,origin){
+   if(angel&&(kind==='pickup'||kind==='charged'))follower.cheer();
    if(kind==='note')previousLight=campaign.earned;
    if(!reduced.matches){
     detail.event(kind,origin);

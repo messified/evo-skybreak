@@ -4,7 +4,7 @@ const {hypot,min,max,sin,cos,atan2}=Math;
 export const clamp=(x,a=0,b=1)=>max(a,min(x,b));
 export const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 const easeDir=(a,b,k)=>a+atan2(sin(b-a),cos(b-a))*k;
-function constrain(body,r){
+export function constrain(body,r){
  for (const o of obstacles){
   const d=dist(o,body);
   if(d<r+o.r){

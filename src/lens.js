@@ -56,6 +56,21 @@ const finish=`
   float z=eyeZ(uv0);
   vec3 c=texture2D(source,uv0).rgb;
   float ao=0.;
+#ifdef GALLERY
+  // Smaller field of view in portraits. Keep contact shadows in the seams
+  // of the armor, between locks and under the chin as the viewer zooms in.
+  if(z<15.){
+   float r=clamp(.137/(pixel.y*z),2.,19.);
+   ao=pairAO(vec2(.92,.39),z,r)+pairAO(vec2(-.39,.92),z,r)
+     +pairAO(vec2(.8,-.6),z,r*.42)+pairAO(vec2(.6,.8),z,r*.42)
+     +pairAO(vec2(.2,-.98),z,r*2.1)+pairAO(vec2(.98,.2),z,r*2.1);
+   ao=min(.52,ao*.123);
+  }
+  c*=vec3(1.)-vec3(.99,.92,.81)*ao;
+  vec3 mist=texture2D(glow,uv0).rgb;
+  c+=mist*.14*(1.-.62*c);
+  c*=1.-.18*smoothstep(.085,.49,radius);
+#else
   if(z<38.){
    float r=clamp(.090/(pixel.y*z),2.0,12.);
    ao=pairAO(vec2(.96,.28),z,r)+pairAO(vec2(-.28,.96),z,r)
@@ -85,10 +100,11 @@ const finish=`
   float shade=smoothstep(.04,.49,radius);
   c*=1.-shade*(.20+.06*rush);
   c+=vec3(.012,.06,.12)*rush*shade;
+#endif
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
  }`;
-export function createLens(renderer,cam){
+export function createLens(renderer,cam,gallery=false){
  const scene=new T.Scene(),view=new T.Camera();
  const tri=new T.BufferGeometry();
  tri.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
@@ -101,12 +117,14 @@ export function createLens(renderer,cam){
    pixel:{value:pixel},planes:{value:new T.Vector2(cam.near,cam.far)},rush:{value:0},focus:{value:12},flight:{value:0},impact:{value:0}};
  const make=fragmentShader=>new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,depthTest:false,depthWrite:false});
  const extract=make(bright),soften=make(spread),grade=make(finish);
+ if(gallery)grade.defines={GALLERY:1};
  function pass(mat,target){
   screen.material=mat;renderer.setRenderTarget(target);renderer.render(scene,view);
  }
  let ok=true;
- function size(){
-  renderer.getDrawingBufferSize(pixel);
+ function size(width,height){
+  if(width&&height)pixel.set(width,height);
+  else renderer.getDrawingBufferSize(pixel);
   const w=Math.max(1,pixel.x),h=Math.max(1,pixel.y);
   image.setSize(w,h);
   for(const rt of [light,blur])rt.setSize(Math.ceil(w/4),Math.ceil(h/4));
@@ -116,11 +134,11 @@ export function createLens(renderer,cam){
   ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
   renderer.setRenderTarget(null);
  }
- function draw(world,focus,rush,flight,impact){
-  if(!ok){renderer.render(world,cam);return}
+ function draw(world,focus,rush,flight,impact,output=null){
+  if(!ok){renderer.setRenderTarget(output);renderer.render(world,cam);return}
   uniforms.focus.value=focus;uniforms.rush.value=rush;uniforms.flight.value=flight;uniforms.impact.value=impact;
   renderer.setRenderTarget(image);renderer.render(world,cam);
-  pass(extract,light);pass(soften,blur);pass(grade,null);
+  pass(extract,light);pass(soften,blur);pass(grade,output);
  }
- return {size,draw}
+ return {size,draw,release(){image.dispose();light.dispose();blur.dispose()}}
 }

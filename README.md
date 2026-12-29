@@ -2,7 +2,7 @@
 
 [Play EVO Skybreak in your browser](https://main.d7nkr69m10v23.amplifyapp.com/)
 
-EVO’s sword holds the key to the universe. Visit twelve islands around the circle of fifths. Tune one note per island to light the engraving, from the hilt to the tip. Tune B on Astral Crown to open the gate.
+The engraved sword holds the key to the universe. Visit twelve islands around the circle of fifths. Tune one note per island to light the engraving, from the hilt to the tip. Tune B on Astral Crown to open the gate.
 
 ## Play
 
@@ -19,11 +19,19 @@ If the game goes into the background, it pauses and tries to save your run in th
 - Each launch generates a new link. Closing the window ends sharing. A loaded game keeps running until you reload or close the tab. People on the same local network with the link can play.
 - If the iPad cannot connect, confirm both devices are on the same Wi-Fi, that the network lets devices communicate and that the launcher can accept local connections. Reopen the app after switching networks.
 
-## Customize EVO
+## Choose your hero
 
-Choose **Customize** on the start screen. Drag EVO or tap the arrows to turn him around. Pick a color for **Armor**, **Hair**, **Glow**, **Glasses** or **Skin**. The multicolor **+** opens the device color picker. Choose the crossed circle in **Glasses** to take them off.
+On the start screen, tap **EVO** or **Scarlett with Charlie**. Then choose **Play** or **Continue**. You can switch heroes between runs. They share all twelve levels, best times and sword engravings.
 
-**Shuffle** tries a new combination. **Reset** previews the original red hair and black pearl armor. **Back** discards your changes. **Save look** updates the little portrait on the start screen and the character in every level. The large title illustration stays the same. Each browser stores one look for this game address. Colors have no effect on armor charge, sword progress or difficulty.
+Scarlett is an angel warrior with a gold halo and feathered wings. Her cat Charlie runs alongside her, hops when she collects rings and flies with her on the jetpack course. He stays clear of sword close-ups and cannot take damage. The same controls and battle rules apply to both heroes.
+
+## Customize your hero
+
+Choose **Customize** on the start screen. Drag the preview or tap the arrows to turn your hero around. Use the magnifying glass for a close-up. With Scarlett selected, tap the paw to see Charlie up close, then tap him to make him wave. Tap the paw again to see them together.
+
+Pick a color for **Armor**, **Hair**, **Glow**, **Glasses** or **Skin**. The multicolor **+** opens the device color picker. Choose the crossed circle in **Glasses** to take them off.
+
+**Shuffle** tries a new combination. **Reset** previews the selected hero’s original look. **Back** discards your changes. **Save look** updates that hero’s portrait and in-game colors. Your browser remembers the selected hero and a separate outfit for each hero at this game address. Colors have no effect on armor charge, sword progress or difficulty.
 
 ## Controls
 
@@ -42,7 +50,7 @@ On a touchscreen, start on the stick or drag on open space on its side of the sc
 
 ### Sword combat
 
-A quick swipe draws the sword from EVO’s back. A short close-up follows the sweep toward a nearby alien. Swipe either way while steering. A cut can defeat multiple aliens and clear incoming shots. Each defeat charges the same armor as a blast. The camera stays in chase view with Reduce Motion enabled.
+A quick swipe draws the sword from your hero’s back. A short close-up follows the sweep toward a nearby alien. Swipe either way while steering. A cut can defeat multiple aliens and clear incoming shots. Each defeat charges the same armor as a blast. The camera stays in chase view with Reduce Motion enabled.
 
 Choose **Sword** in **How to play** or **Pause** to inspect both engraved faces. **Turn over** reveals the other passage. Decoding the inscriptions is left for a future chapter.
 
@@ -73,14 +81,14 @@ Your first move, jump, slash or blast starts the timer and the alien attacks. Co
 
 | Gold rings | What happens |
 | --- | --- |
-| 1 | EVO puts on the jetpack. |
+| 1 | Your hero puts on the jetpack. |
 | 4 | Jump becomes a higher jet jump. Use the same button. |
 | 5 | Recover one missing heart and gain six seconds of shielding, faster movement, stronger shots and extra pickup reach. This repeats at 10 and 15 if you’re still on the island. |
 | 8 | Follow the blue diamond onto the launch pad to take off. |
 
 You can launch at eight rings or stay to explore. Takeoff ends the island shield. Any gold rings you leave behind move onto the flight course, and surviving aliens follow you into the sky.
 
-Push forward and steer left or right. EVO climbs and dives automatically. Fly through **six blue hoops in order**, then the **giant gold ring**. Each blue hoop gives you a speed boost. If you miss one, steer sideways to line up with the highlighted hoop on the map.
+Push forward and steer left or right. Your hero climbs and dives automatically. Fly through **six blue hoops in order**, then the **giant gold ring**. Each blue hoop gives you a speed boost. If you miss one, steer sideways to line up with the highlighted hoop on the map.
 
 Keep firing at aliens ahead. Their shots briefly slow you down in flight. Boost to avoid the slowdown. For an extra challenge, collect **all 20 gold rings** and defeat **all seven aliens**.
 
@@ -94,7 +102,7 @@ Each new note lights one more section on both faces of the blade and unlocks the
 
 Each alien you defeat adds one charge. At five charges, **Super Blast** stays ready until you press **Q** or tap **Super Blast**. You can save it for the flight.
 
-Firing protects EVO for 1.5 seconds and sends a wave in every direction. It defeats aliens, clears enemy shots and gives you a speed boost in flight. Aliens caught in the wave count toward your next charge.
+Firing protects your hero for 1.5 seconds and sends a wave in every direction. It defeats aliens, clears enemy shots and gives you a speed boost in flight. Aliens caught in the wave count toward your next charge.
 
 ## Build from source
 
@@ -133,6 +141,7 @@ Open `release/EVO Skybreak.app`. The app is built for the current Mac architectu
 - `src/stages.js` defines the twelve routes, flight paths and palettes. `src/layout.js` applies the selected route.
 - `src/world.js` runs movement, pickups, shields and combat. Tests are in `test/`.
 - `src/hero.js`, `src/jetpack.js` and `src/aliens.js` contain the characters, flight gear and animation rigs.
+- `src/scarlett.js` and `src/wings.js` add Scarlett to the animated hero rig. `src/charlie.js` and `src/follow.js` draw and animate her companion.
 - `src/looks.js` stores appearance settings. `src/studio.js`, `src/studio.css` and `src/fitting.js` handle the menu and its 3D preview.
 - `src/sky.js`, `src/vista.js`, `src/ground.js` and `src/render.js` draw the level.
 - `src/lens.js`, `src/sun.js`, `src/detail.js` and `src/slipstream.js` handle focus, shadows, atmospheric effects and jet trails.

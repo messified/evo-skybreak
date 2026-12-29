@@ -18,6 +18,7 @@ const campaign=createCampaign();
 const stageLabel=i=>'Level '+(i+1)+' · '+notes[i]+' · '+stages[i].name;
 let lastNote=-1,bladeTip=false,justEarned=false;
 let mode='home',display,studioFrame,finish=0,tipTime=0,last=0,armorTip=0;
+const heroName=()=>document.body.dataset.hero==='scarlett'?'Scarlett':'EVO';
 const noteName=()=>notes[state.stage];
 const chapter=()=>stageLabel(state.stage);
 const finaleDuration=4.8,strumAt=1.42;
@@ -511,7 +512,7 @@ function play(index=campaign.next){
  if(changed)radar=createRadar();
  display.reset();bladeTip=campaign.earned>0;justEarned=false;
  armorTip=finish=nextChime=0;music.currentTime=0;setMode('play');expand();
- hint(index===0?'Grab a gold ring for your jetpack!':'Collect 8 gold rings for takeoff.',4,chapter());
+ hint(index===0?'Grab a gold ring for your jetpack!':'Collect 8 gold rings for takeoff.',4,heroName()==='Scarlett'?'Scarlett & Charlie · '+noteName():chapter());
  hud();display.draw(0);last=performance.now()
 }
 function pause(reopen=false,welcome=reopen){
@@ -522,7 +523,7 @@ function pause(reopen=false,welcome=reopen){
   modal(label,'Welcome back','<p><b>'+state.points+'/20 gold rings</b> &nbsp;·&nbsp; '+state.kills+'/7 aliens</p><p>Pick up where you left off.</p>','Resume',resume,true);
   return
  }
- const guide=state.tuning?'<p>Resume to tune <b>'+notes[state.tuning-1]+'</b> and '+(state.tuning===12?'open the universe':'light your sword')+'.</p>':state.player.jetpack?'<p>Steer through <b>6 blue rings</b>, then the big <b>gold ring</b>. EVO handles the climb.</p>':state.jetpack.active?'<p>Run to the <b>blue launch pad</b>. The remaining gold rings will follow you into the sky.</p>':mission;
+ const guide=state.tuning?'<p>Resume to tune <b>'+notes[state.tuning-1]+'</b> and '+(state.tuning===12?'open the universe':'light your sword')+'.</p>':state.player.jetpack?'<p>Steer through <b>6 blue rings</b>, then the big <b>gold ring</b>. '+heroName()+' handles the climb.</p>':state.jetpack.active?'<p>Run to the <b>blue launch pad</b>. The remaining gold rings will follow you into the sky.</p>':mission;
  modal(chapter(),'Paused',guide+controls()+battle(),'Resume',resume,true)
 }
 function resume(){setMode('play');expand();last=performance.now();if(state.tuning)beginTuning()}
@@ -570,7 +571,7 @@ function results(){
 }
 $('launch').onclick=()=>play();$('restart').onclick=()=>play(state.stage);
 $('back').onclick=home;$('pause').onclick=()=>pause();
-$('help').onclick=()=>modal('EVO  /  Skybreak','How to play',controls()+mission+battle(),'Play',()=>play());
+$('help').onclick=()=>modal(heroName()+'  /  Skybreak','How to play',(heroName()==='Scarlett'?'<p>Scarlett is an angel warrior. Her cat <b>Charlie</b> runs beside her and flies when she takes off.</p>':'')+controls()+mission+battle(),'Play',()=>play());
 function viewArtifact(key,fromHome=false){
  const paused=mode==='pause',recovered=$('headline').textContent==='Welcome back';
  const goBack=()=>{if(paused)pause(true,recovered);else if(fromHome)home();else $('help').onclick()};
@@ -598,7 +599,7 @@ function viewArtifact(key,fromHome=false){
   });
   $('circle').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{playPitch(i);choose(i)});
   choose(selected)
- }else modal('','EVO’s sword',swordMarkup()+'<p><b>'+campaign.earned+'/12</b> sections lit. '+(campaign.earned===12?'Both inscriptions are glowing.':'Tune '+notes[campaign.earned]+' to light the next one.')+'</p>','Turn over',()=>{reverse=!reverse;showFace()});
+ }else modal('',heroName()+'’s sword',swordMarkup()+'<p><b>'+campaign.earned+'/12</b> sections lit. '+(campaign.earned===12?'Both inscriptions are glowing.':'Tune '+notes[campaign.earned]+' to light the next one.')+'</p>','Turn over',()=>{reverse=!reverse;showFace()});
  $('keyInfo').hidden=$('inspect').hidden=$('lefty').hidden=true;
  $('dialog').classList.add('artifact');
  $('back').onclick=goBack;
@@ -609,7 +610,7 @@ $('inspect').onclick=()=>viewArtifact(false);
 $('keyInfo').onclick=()=>viewArtifact(true);
 function loop(now){
  requestAnimationFrame(loop);
- if(mode==='studio'){studioFrame(now);return}
+ if(mode==='studio'||mode==='home'){studioFrame(now);return}
  if(mode!=='play'||document.hidden)return;
  const dt=clamp((now-last)*.001,0,.09);last=now;
  if(!state.done){

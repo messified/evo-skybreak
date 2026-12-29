@@ -253,11 +253,14 @@ function constellations(){
   return map
 }
 
+// The title and game have separate cameras but share these large textures.
+let planetTexture,cloudTexture,starTexture
 // Draw the entire backdrop in a single pass. Screen-space parallax keeps
 // the planet in view on portrait tablets and broad desktop windows alike.
-export function createSky(scene,camera){
+export function createSky(scene,camera,portrait=false){
   const uniforms={
-    ice:{value:giant()},cotton:{value:clouds()},ratio:{value:camera.aspect},
+    ice:{value:planetTexture??=giant()},cotton:{value:cloudTexture??=clouds()},ratio:{value:camera.aspect},
+    framing:{value:new T.Vector3()},
     slope:{value:0},drift:{value:0},px:{value:0},brush:{value:atmosphereNoise()},
     bank:{value:0},lift:{value:0},zoom:{value:1},
     zenith:{value:new T.Color()},middle:{value:new T.Color()},horizon:{value:new T.Color()},
@@ -275,7 +278,7 @@ export function createSky(scene,camera){
     u.tilt.value.set(Math.cos(roll),Math.sin(roll))
     u.planetLight.value.setHex(tone)
     u.puffs.value.setHex(cloud)
-    if(dark&&!u.stars.value)u.stars.value=constellations()
+    if(dark&&!u.stars.value)u.stars.value=starTexture??=constellations()
     u.night.value.set(dark,index*.237,index===10?1:index===11?2:0)
     if(index===0){
       // Original linear colors of the daylight opening.
@@ -297,7 +300,7 @@ export function createSky(scene,camera){
   }
   changeSky(0)
   const material=new T.ShaderMaterial({
-    uniforms,depthWrite:false,depthTest:false,
+    uniforms,defines:portrait?{COVER:1}:{},depthWrite:false,depthTest:false,
     vertexShader:`
       varying vec2 v;
       void main(){
@@ -311,6 +314,44 @@ export function createSky(scene,camera){
       uniform vec4 orbit;
       uniform vec2 tilt;
       varying vec2 v;
+      #ifdef COVER
+      uniform vec3 framing;
+      // Follow the character's projection as the title moves between a
+      // tall phone and a wide tablet. All radii are in model units.
+      vec3 sunrise(vec3 sky){
+        vec2 p=(v-framing.xy)*vec2(ratio,-1.)*framing.z;
+        vec2 u=p+vec2(.24,-.25);
+        float r=length(u);
+        vec2 normal=u/max(.01,r);
+        float streak=texture2D(brush,.26*normal).g;
+        float beam=texture2D(brush,.8*normal).g;
+        vec3 rose=vec3(1.,.187,.114),honey=vec3(1.,.65,.17),iceLight=vec3(.184,.62,1.);
+        vec3 c=sky*mix(vec3(.24,.25,.53),vec3(.9,.82,1.),smoothstep(.25,1.12,v.y));
+        c+=mix(rose,honey,.48)*exp(-1.51*r*r)*(.41+streak*.73+beam*.21);
+        c+=vec3(.22,.07,.28)*exp(-1.32*abs(r-1.19))*abs(beam-.3);
+        c+=iceLight*exp(-3.4*length(p-vec2(.96,-.59)))*.78;
+        // A trailing arc of light behind the flight silhouette.
+        float fall=exp(-.77*p.x*p.x);
+        float path=p.y+1.18-p.x*(.21*p.x+.17);
+        float w=fwidth(path);
+        float hairline=1.-smoothstep(.001,.005+w,abs(path));
+        float rim=1.-smoothstep(.0008,.002+w,abs(path+.097*fall));
+        float veil=exp(-9.*abs(path))*(.42+.38*streak);
+        c+=mix(rose,honey,.52+.43*cos(4.*p.x))*fall*(.81*hairline+.35*rim+.8*veil);
+        // Distant flecks catch the backlight, with the largest ones
+        // breaking into fine four-point stars.
+        vec2 z=p*4.;
+        vec2 id=floor(z);
+        vec3 seed=texture2D(brush,(id+.5)/49.).rgb;
+        vec2 q=(fract(z)-.5)*1.4+fract(seed.rg*23.)-.5;
+        float radius=length(q);
+        float core=exp(-radius*radius*1480.);
+        float points=exp(-8.6*radius-120.*min(abs(q.x),abs(q.y)));
+        float flake=core+points*1.45+exp(-radius*radius*58.)*.18;
+        c+=mix(iceLight,honey,seed.r)*flake*smoothstep(.46,.8,fract(seed.g*19.3))*smoothstep(.62,1.2,r);
+        return c;
+      }
+      #endif
       vec3 starlight(vec2 p){
         float shift=night.z>1.5 ? .14*ratio : night.y;
         vec3 lights=texture2D(stars,vec2(.5+(p.x+shift)*.625,.5-p.y*1.875)).rgb;
@@ -374,6 +415,9 @@ export function createSky(scene,camera){
         float soft=1./(1.+dot(sun,sun)*11.);
         float shaft=texture2D(brush,vec2(sun.x/max(.1,sun.y)*.17,.29+drift)).g;
         sky+=sunlight*soft*(.32+.19*shaft);
+        #ifdef COVER
+        sky=sunrise(sky);
+        #endif
         gl_FragColor=vec4(sky,1.);
         #include <colorspace_fragment>
       }`
@@ -385,6 +429,11 @@ export function createSky(scene,camera){
   scene.add(plane)
   return (time,p,reduced=false,stage=0)=>{
     if(current!==stage)changeSky(stage)
+    if(portrait){
+      const v=camera.view
+      uniforms.framing.value.set(.5-v.offsetX/v.fullWidth,.5-v.offsetY/v.fullHeight,
+        20*Math.tan(camera.fov*Math.PI/360))
+    }
     uniforms.ratio.value=camera.aspect
     uniforms.px.value=.0011*camera.position.x
     uniforms.slope.value=T.MathUtils.clamp((-.48-camera.rotation.x)*.52,-.13,.056)

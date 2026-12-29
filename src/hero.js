@@ -5,6 +5,7 @@
  */
 import * as T from 'three'
 import {parts as lookParts} from './looks.js'
+import {createScarlett} from './scarlett.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -13,22 +14,34 @@ const black=0x140e1a, rubber=0x241f36, skin=0xffbe8e, light=0x35ffff
 const paint=0, gloss=1, pearl=2, fire=3, flat=4, flesh=5, enamel=6, conduit=7, blade=8
 // Negative detail codes label existing geometry inside a joint's batch.
 // The hair UVs and skin heights occupying this channel are nonnegative.
-const frame=-1,accent=-2,roots=-3,browTint=-4,complexion=-5
+const frame=-1,accent=-2,roots=-3,browTint=-4,complexion=-5,regalia=-6,gemstone=-7,iris=-8
+const scarlettColors={armor:0xfff2dc,hair:0xe61941,glow:0xff4162,skin:null,glasses:-1}
 // Display colors in the same sRGB palette as the hand-painted armor shader.
 const chargeColors=[0x000000,0x1bfcff,0x398bff,0xcb62ff,0xff6727,0xffbd13]
 // Each lock bends from its own root. Both passes must use the same curve,
 // including the ink silhouette, or the outline will trail the hair.
 const windShader=`
   uniform vec4 wind,glasses;
+  uniform float scarlett;
   attribute vec3 pigment;
   bool hiddenPart(float finish,vec2 details,float level){
-    return (finish>6.5 && details.y>level)||(details.x==${frame}. && glasses.a<0.);
+    return (finish>6.5 && details.y>level)||(details.x==${frame}. && glasses.a<0.)
+      ||(details.x<=${regalia}. && scarlett<.5);
   }
   vec3 comb(vec3 p,float kind,float u){
     if(abs(kind-3.)>.1)return p;
     float phase=wind.w+pigment.x*6.28-2.4*u;
     float strength=u*u*(.37+.63*smoothstep(-115.,400.,p.y));
     vec2 wave=vec2(sin(phase),cos(phase*.81+1.3));
+    if(scarlett>.5){
+      // The crown is anchored, the cheek curls barely stir, and the
+      // long tail lifts behind the clasp when she accelerates.
+      float sway=u*u*pigment.y;
+      p.x+=sway*(.5*wind.y+wave.x*(14.+.06*wind.x));
+      p.y+=sway*(.46*wind.z+wave.y*11.+.31*wind.x);
+      p.z+=sway*(-.88*wind.x+wave.y*12.);
+      return p;
+    }
     float pull=wind.x*(1.+pigment.y*.36);
     p.x+=strength*(wind.y+wave.x*(4.+pull*.16));
     p.y+=strength*(wind.z+wave.y*(4.+pull*.12)-.37*pull);
@@ -38,11 +51,14 @@ const windShader=`
 function surface() {
   const dyes=Object.fromEntries(lookParts.map(name=>[name,{value:new T.Vector4(0,0,0,0)}]))
   return new T.ShaderMaterial({
-    uniforms:{...dyes,impact:{value:0},charge:{value:new T.Vector4()},ion:{value:new T.Vector3()},wind:{value:new T.Vector4()}},
+    uniforms:{...dyes,scarlett:{value:0},impact:{value:0},charge:{value:new T.Vector4()},ion:{value:new T.Vector3()},wind:{value:new T.Vector4()}},
+    defaultAttributeValues:{strandAxis:[0,1,0]},
     vertexShader:`
       ${windShader}
       attribute float finish;
       attribute vec2 details;
+      attribute vec3 strandAxis;
+      varying vec3 flow;
       uniform vec4 charge,hair,skin,glow;
       varying vec3 vN, vC, vP;
       varying float kind;
@@ -53,6 +69,7 @@ function surface() {
           return;
         }
         vC=pigment; kind=finish; art=details;
+        flow=normalMatrix*strandAxis;
         if(glasses.a>0. && details.x==${frame}. && finish>5.5)vC=glasses.rgb;
         if(skin.a>0. && (finish==5. || details.x==${complexion}.)){
           vC=skin.rgb*pigment/vec3(1.,190./255.,142./255.);
@@ -65,17 +82,90 @@ function surface() {
           kind=4.;
           vC=glow.rgb*1.14;
         }
+        if(scarlett>.5){
+          if(finish==5.)art.y=position.x;
+          if(details.x==${gemstone}.)vC=glow.rgb;
+          if(details.x==${iris}.){
+            kind=9.;
+            art=vec2((abs(position.x)-57.)/32.,position.y/35.);
+          }
+        }
         vN=normalMatrix*normal;
         vec4 pp=modelViewMatrix*vec4(comb(position,finish,details.y),1.);
         vP=pp.xyz; gl_Position=projectionMatrix*pp;
       }`,
     fragmentShader:`
-      uniform float impact;
+      uniform float impact,scarlett;
       uniform vec4 charge,armor,hair,glow;
+      varying vec3 flow;
       uniform vec3 ion;
       varying vec3 vN,vC,vP;
       varying float kind;
       varying vec2 art;
+      vec3 turquoise(vec2 p){
+        float r=length(p);
+        float aa=clamp(fwidth(r)*.58,.012,.15);
+        float lower=smoothstep(-.62,.68,-p.y);
+        vec3 color=mix(vec3(.016,.084,.24),vec3(.008,.91,.88),lower);
+        float ray=atan(p.y,p.x);
+        float spokes=.5+.5*sin(27.*ray+2.*sin(7.*ray)+8.*r);
+        color+=vec3(.23,.18,.11)*spokes*(1.-smoothstep(.03,.10,aa));
+        color+=vec3(.39,.35,.12)*lower*(1.-smoothstep(.02,.21,abs(r-.76)));
+        color=mix(color,vec3(.008,.034,.13),smoothstep(.87-aa,.95+aa,r));
+        float pupil=length((p-vec2(-.028,.064))*vec2(1.14,.94));
+        color=mix(vec3(.012,.025,.10),color,smoothstep(.59-aa,.60+aa,pupil));
+        vec2 h=p-vec2(-.36,.39);
+        color+=vec3(.23,.46,.67)*exp2(-6.*dot(h,h));
+        color+=vec3(.53,.8,1.)*(1.-smoothstep(.00,.17,abs(p.y-.51+.13*p.x)))*.19;
+        color+=vec3(1.15)*(1.-smoothstep(.19-aa,.22+aa,length(h)));
+        color+=vec3(.87,1.,1.)*(1.-smoothstep(.1-aa,.13+aa,length(p-vec2(.39,-.31))));
+        color+=vec3(.85,1.,1.)*(1.-smoothstep(.042-aa,.065+aa,length(p-vec2(.03,.61))));
+        return color;
+      }
+      vec3 satin(vec3 n,vec3 eye,float facing,float d,float rim){
+        // Run the light across the lock, perpendicular to its fibers.
+        // A continuous spine tangent avoids abrupt glints at face joins.
+        vec3 t=flow-n*dot(n,flow);
+        t*=inversesqrt(max(dot(t,t),1.e-16));
+        float f=6.283185*art.x,h=art.y;
+        float width=fwidth(art.x);
+        float wave=.54*sin(2.*f+2.2*h)+.3*cos(5.*f-3.*h)+.16*sin(8.*f+h);
+        float fiber=wave*(1.-smoothstep(.046,.22,width));
+        float comb=.5+.5*cos(13.*f+.51*wave+2.*h);
+        float thread=comb*(1.-smoothstep(.016,.068,width));
+        float red=smoothstep(.18,.67,hair.r-max(hair.g,hair.b));
+        vec3 base=hair.rgb*mix(vec3(1.),vec3(1.06,.63,.56),red);
+        vec3 flame=mix(mix(base,vec3(.91,.96,1.),.46),vec3(1.,.47,.18),red);
+        float stripe=dot(t,normalize(eye+vec3(-.41,.82,.53)))+.11+.079*fiber;
+        float second=dot(t,normalize(eye+vec3(.72,.41,-.23)))-.22;
+        float sheen=exp2(-31.*stripe*stripe);
+        float silk=exp2(-168.*stripe*stripe);
+        float bounce=exp2(-77.*second*second);
+        float lit=smoothstep(-.68,.92,d);
+        float roll=smoothstep(.02,.74,facing);
+        float finish=smoothstep(.62,.98,h);
+        vec3 c=base*(.31+.55*lit+.12*fiber+.08*thread+.13*finish)+vec3(.018,.008,.038);
+        c*=.72+.28*roll;
+        c+=flame*((.17+.13*thread)*sheen+.12*silk+.17*bounce)*(.25+.75*roll);
+        c+=flame*(rim*(.09+.19*lit)+.11*finish);
+        return c;
+      }
+      vec3 filigree(vec3 n,vec3 ref,float d,float rim){
+        float gold=smoothstep(.31,.56,vC.g);
+        float l=ref.y+.27*ref.x;
+        float light=smoothstep(-.52,.89,d);
+        float gleam=1.-smoothstep(.04,.21,abs(l-.48));
+        float streak=1.-smoothstep(.0,.10,abs(l+.56));
+        float spec=pow(max(0.,dot(ref,normalize(vec3(-.36,.65,.67)))),12.);
+        vec3 shadow=mix(vec3(.24,.13,.35),vec3(.53,.32,.09),gold);
+        vec3 c=vC*mix(shadow,vec3(1.15,1.,.89),.23+.77*light);
+        c*=.77+.23*smoothstep(-.2,.12,l);
+        vec3 tint=mix(vec3(1.,.45,.26),vec3(1.,.90,.49),gold);
+        c+=tint*(gleam*(.13+.43*gold)+.25*streak+rim*.26+.2*light*light);
+        c+=vec3(1.,.94,.80)*spec*.72;
+        c+=vec3(.09,.1,.25)*smoothstep(.22,.84,-n.y);
+        return c;
+      }
       void main(){
         vec3 n=normalize(vN), eye=normalize(-vP);
         vec3 ref=reflect(-eye,n);
@@ -108,6 +198,10 @@ function surface() {
             // black and white plates retain the flowing reflections.
             vec3 baseCoat=armor.rgb*vC*(.23+.48*fill+.11*band+.043*horizon);
             c=c*.56+baseCoat+sheen*(.15*line+.13*key);
+            if(scarlett>.5){
+              c+=armor.rgb*vec3(.12,.098,.052)*smoothstep(-.47,.76,n.y);
+              c*=.82+.18*smoothstep(-.76,.04,n.y);
+            }
           }
           c+=rim*vec3(.28,.35,.43)+.085*vec3(.3,.65,1.)*horizon;
           c+=vec3(.94,.85,.61)*smoothstep(.82,.99,d)*.38;
@@ -120,6 +214,9 @@ function surface() {
             c=metal+vec3(.34,.50,.55)*line*strength;
             c+=ion*(charge.w*.35+charge.z*.58)*(edge+.46);
           }
+        }
+        else if(kind>2.5 && kind<3.5 && scarlett>.5){
+          c=satin(n,eye,facing,d,rim);
         }
         else if(kind>2.5 && kind<3.5){
           float h=art.y;
@@ -160,7 +257,15 @@ function surface() {
           c+=vec3(.106,.084,.103)*rim;
           c+=vec3(.032,.043,.062)*smoothstep(.47,.95,d);
           c*=1.-.2*smoothstep(156.,219.,art.x);
+          if(scarlett>.5){
+            vec2 cheek=vec2(abs(art.y)-95.,art.x-67.)/vec2(38.,21.);
+            float blush=exp2(-1.37*dot(cheek,cheek));
+            c=mix(c,c*vec3(1.04,.67,.68)+vec3(.051,.011,.028),.72*blush);
+            c+=vec3(.12,.082,.061)*exp2(-5.*dot(cheek,cheek));
+            c*=1.-.087*smoothstep(153.,200.,art.x);
+          }
         }
+        else if(kind>8.5){c=turquoise(art);}
         else if(kind>6.5){
           // Charged inlays have a white ceramic center and a saturated edge.
           float shine=.17+.39*charge.y+.62*charge.z+.39*charge.w;
@@ -179,6 +284,14 @@ function surface() {
         }
         else if(kind>5.5){
           c=vC+vec3(.12,.21,.3)*rim+pow(max(0.,dot(ref,normalize(vec3(.31,.7,.64)))),24.)*.6;
+          if(scarlett>.5&&abs(art.x - ${frame}.)>.1){
+            c=filigree(n,ref,d,rim);
+            if(art.x< -6.5){
+              float facet=clamp(.42+.5*n.y-.37*n.x,0.,1.);
+              c=vC*(.43+.91*facet)+vec3(1.,.72,.69)*pow(facet,5.)*.83;
+              c+=vec3(.25,.14,.27)*smoothstep(.20,.76,-n.y)+rim*.29;
+            }
+          }
         }
         c=mix(c,vec3(1.,.70,.56),impact*.72);
         gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(2.2)),1.);
@@ -189,8 +302,22 @@ function surface() {
 export function createHero(){
   const mat=surface(), batches=new Map()
   function setLook(look={}){
+    const alternate=look.hero==='scarlett'
+    const next=alternate?scarlett:evo
+    if(head!==next.head){
+      next.head.quaternion.copy(head.quaternion)
+      next.hair.quaternion.copy(hair.quaternion)
+      head.removeFromParent()
+      chest.add(next.head)
+      ;({head,hair,eyes,lids,mouth}=next)
+      for(const {s,arm} of limbs){
+        arm.position.x=s*(alternate?151:163)
+        arm.scale.setScalar(alternate ? .92 : 1)
+      }
+    }
+    mat.uniforms.scarlett.value=+alternate
     for(const name of lookParts){
-      const color=look[name]
+      const color=look[name]??(alternate?scarlettColors[name]:null)
       const mode=color==null?0:name==='glasses'&&color===-1?-1:1
       mat.uniforms[name].value.set((color>>16&255)/255,(color>>8&255)/255,(color&255)/255,mode)
     }
@@ -258,20 +385,21 @@ export function createHero(){
   }
   const root=node(), bind=node(root); bind.scale.setScalar(1/512)
   const pelvis=node(bind,0,345), chest=node(pelvis,0,15)
-  const head=node(chest,0,281,8), hair=node(head,0,153,0)
-  const eyes=node(head,0,111,0), lids=node(head), mouth=node(head,0,43,0)
+  let head=node(chest,0,281,8), hair=node(head,0,153,0)
+  let eyes=node(head,0,111,0), lids=node(head), mouth=node(head,0,43,0)
+  const evo={head,hair,eyes,lids,mouth}
   // The angular chin and rounded cheeks support fitted glasses and curved eyes.
   const faceRings=[[0,8,10,57],[11,47,72,34],[33,92,105,16],[58,122,120,7],[94,139,134,1],[132,148,138],[174,154,140],[225,150,134],[288,121,110],[332,65,68],[342,14,19]]
   shell(head,faceRings,skin,flesh,32)
-  const skinDepth=(x,y)=>{
-    const i=Math.max(1,faceRings.findIndex(r=>r[0]>=y)),a=faceRings[i-1],b=faceRings[i]
+  const skinDepth=(x,y,rings=faceRings)=>{
+    const i=Math.max(1,rings.findIndex(r=>r[0]>=y)),a=rings[i-1],b=rings[i]
     const mix=c=>T.MathUtils.lerp(a[c]||0,b[c]||0,(y-a[0])/(b[0]-a[0]))
     return mix(3)+mix(2)*Math.sqrt(Math.max(.04,1-(x/mix(1))**2))
   }
-  function sticker(o,s,contour,z,col,yc=111,role=0){
+  function sticker(o,s,contour,z,col,yc=111,role=0,rings=faceRings){
     const c=contour.reduce((p,v)=>[p[0]+v[0]/contour.length,p[1]+v[1]/contour.length],[0,0])
     let ps=[]
-    const push=([x,y])=>ps.push(s*x,y-yc,skinDepth(x,y)+z)
+    const push=([x,y])=>ps.push(s*x,y-yc,skinDepth(x,y,rings)+z)
     for(let i=0;i<contour.length;i++){
       push(c)
       push(contour[i]); push(contour[(i+1)%contour.length])
@@ -444,6 +572,10 @@ export function createHero(){
     shell(fore,[[-151,56,57,6],[-147,66,64,6],[-123,69,70,6],[-119,65,66,6]],light,conduit,12,5)
     limbs.push({s,arm,fore,hip,knee,boot})
   }
+  const scarlett=createScarlett({
+    chest,pelvis,limbs,node,add,ball,pipe,shell,sticker,oval,
+    paint,gloss,fire,flat,flesh,enamel,frame,accent,roots,browTint,complexion,regalia,gemstone,iris
+  })
   const ink=new T.ShaderMaterial({
     side:T.BackSide,
     uniforms:mat.uniforms,
@@ -452,28 +584,43 @@ export function createHero(){
       attribute float finish;
       attribute vec2 details;
       uniform vec4 charge;
+      uniform vec4 hair;
+      varying vec3 lineColor;
       void main(){
         if(hiddenPart(finish,details,charge.x)){
           gl_Position=vec4(2.,2.,2.,1.);
           return;
         }
         float size=finish>3.5 && finish<4.5 ? 0. : (finish>2.5 && finish<3.5 ? 4.5 : 3.5);
+        lineColor=vec3(.003,.001,.006);
+        if(scarlett>.5){
+          size*=.77;
+          if(finish==3.){
+            size=1.72;
+            lineColor+=.053*hair.rgb*hair.rgb;
+          }
+        }
         if(finish>6.5 && finish<7.5)size=0.;
         vec3 p=comb(position,finish,details.y);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p+normal*size,1.);
       }`,
     fragmentShader:`
+      varying vec3 lineColor;
       void main(){
-        gl_FragColor=vec4(.003,.001,.006,1.);
+        gl_FragColor=vec4(lineColor,1.);
         #include <colorspace_fragment>
       }`
   })
   for(const [o,pieces] of batches){
     if(!pieces.length)continue
+    if(o===scarlett.hair)for(const piece of pieces){
+      if(!piece.attributes.strandAxis)piece.setAttribute('strandAxis',
+        new T.BufferAttribute(new Float32Array(piece.attributes.position.count*3),3))
+    }
     const geo=mergeGeometries(pieces)
     const mesh=new T.Mesh(geo,mat)
     o.add(mesh)
-    if(o!==eyes)o.add(new T.Mesh(geo,ink))
+    if(o!==eyes&&o!==scarlett.eyes)o.add(new T.Mesh(geo,ink))
     for(const piece of pieces)piece.dispose()
   }
   batches.clear()
@@ -583,9 +730,11 @@ export function createHero(){
     eyes.scale.y=1-.93*blink
     eyes.visible=blink<.77
     lids.visible=!eyes.visible
-    mouth.scale.set(victory?1.22:1,victory?-1.85:1,1)
+    if(head===scarlett.head)mouth.scale.set(victory?1.3:1,victory?1.45:1,1)
+    else mouth.scale.set(victory?1.22:1,victory?-1.85:1,1)
     const step=((stride/TAU)%1+1)%1*12
     for(const {s,arm,fore,hip,knee,boot} of limbs){
+      if(head===scarlett.head)arm.position.x=s*(151-18*pose)
       const phase=step+(s<0?6:0)
       const reach=s<0?hit:0
       const swing=run*s*sin(stride-.15)
@@ -643,7 +792,8 @@ export function createHero(){
       if(pose>0){
         // Coil fists at the sternum, then snap both arms wide.
         const blend=(a,b)=>T.MathUtils.lerp(a,b,pose)
-        arm.rotation.set(blend(arm.rotation.x,-.77+.66*open),blend(arm.rotation.y,-s*.42*(1-open)),blend(arm.rotation.z,s*(.29+1.56*open)),'YXZ')
+        const arc=head===scarlett.head?1.83:1.56
+        arm.rotation.set(blend(arm.rotation.x,-.77+.66*open),blend(arm.rotation.y,-s*.42*(1-open)),blend(arm.rotation.z,s*(.29+arc*open)),'YXZ')
         fore.rotation.x=blend(fore.rotation.x,-1.61+1.36*open)
         fore.rotation.y=blend(fore.rotation.y,-s*.68*(1-open))
         hip.rotation.z=blend(hip.rotation.z,s*.39)

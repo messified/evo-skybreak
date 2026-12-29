@@ -117,3 +117,57 @@ body[data-mode=studio] :is(#gameui,#tools){display:none}
  .outfitActions{margin:0}
 }
 @media(max-width:360px){#studio header #mixLook{font-size:12px}#studioTitle{font-size:15px}#parts button{font-size:11px}}
+
+/* Choose the pilot without leaving the start screen. */
+#roster{
+ display:flex;align-items:stretch;position:absolute;z-index:1;bottom:var(--b);right:var(--r);
+ padding:5px;gap:5px;color:#daeeff;border-radius:50px;border:1.5px solid #a4e3ffbd;
+ background:linear-gradient(156deg,#144979f5,#031537f5 88%);
+ box-shadow:0 4px #06204a82,0 7px 22px #01143155,inset 0 2px #ffffffff;
+ font-size:clamp(16px,2.44vmin,28px)
+}
+#roster button{
+ padding:.19em .78em .19em .22em;gap:.43em;border-radius:50px;min-height:42px;
+ color:#d6eeff;text-align:left;line-height:1.06
+}
+#roster small{display:block;font-size:.68em;letter-spacing:.02em;line-height:1.15;font-weight:700}
+#roster canvas{width:2.38em;height:2.38em;border-radius:50%;border:1.5px solid #acecff}
+#roster [aria-pressed=true]{color:#06244e;background:linear-gradient(#f5ffff,#50e3ff);box-shadow:0 0 10px #2eeeff82,inset 0 2px white}
+#roster [aria-pressed=true] canvas{border-color:#fff}
+#scarlett[aria-pressed=true]{background:linear-gradient(#fff8d5,#ffca53);box-shadow:0 0 13px #ffb33470,inset 0 2px white}
+#cover{display:block;width:100%;height:100%;position:absolute;inset:0}
+body[data-hero=scarlett] #heroArt{background:#301545}
+body[data-hero=scarlett] #dots{background:linear-gradient(90deg,#08123cac 0%,#1b195320 51%,transparent 60%)}
+body[data-hero=scarlett] #studioTitle{font-size:clamp(20px,4.6vmin,42px)}
+@media(orientation:portrait){
+ #roster{left:var(--l);top:var(--t);bottom:auto;right:auto;font-size:clamp(14px,3.75vw,21px);padding:3px;gap:2px}
+ #roster button{padding-right:.7em}
+ #customize{position:static;min-height:40px;margin-top:clamp(15px,2.6vh,27px);font-size:clamp(15px,2vh,23px)}
+ #home #splash{bottom:calc(var(--b) + 5px)}
+ #splash .calls{margin-top:clamp(15px,2.2vh,28px)}
+ #splash #logo{width:min(100%,42dvh)}
+ body[data-hero=scarlett] #dots{background:linear-gradient(transparent 35%,#07144153 48%,#071744de 69%,#051339 100%)}
+}
+@media(max-width:490px){
+ body[data-hero=scarlett] #studioTitle{font-size:4.1vw}
+}
+@media(max-width:360px){
+ #roster button{padding-right:.52em;gap:.3em}
+ #roster small{font-size:10px}
+ body[data-hero=scarlett] #studioTitle{width:min-content;font-size:15px;line-height:1.06}
+}
+@media(orientation:landscape) and (max-width:690px){
+ #roster{font-size:14px;gap:2px;padding:3px}
+ #roster button{padding-right:.56em;gap:.37em}
+}
+.focusTool{
+ position:absolute;top:clamp(6px,1.45vmin,16px);width:clamp(38px,6.6vmin,50px);aspect-ratio:1;
+ background:#061530c7;border:1px solid #95e2ff6e;color:#cbecff;border-radius:50%;
+ box-shadow:inset 0 1px 2px #9bedff4d,0 3px 7px #020b263b
+}
+.focusTool svg{width:79%;height:79%}
+#closeView{left:clamp(6px,1.45vmin,16px)}
+#catView{right:clamp(6px,1.45vmin,16px)}
+#closeView[aria-pressed=true] .plus{display:none}
+#catView[aria-pressed=true]{color:#311940;background:linear-gradient(#fff6b5,#ffbb56);border-color:#fff4b4}
+#catLabel{position:absolute;inset:4% 0 auto;text-align:center;letter-spacing:.07em;font-weight:900;text-transform:uppercase;font-size:clamp(14px,2.9vmin,26px);text-shadow:0 2px 8px #000735;pointer-events:none}

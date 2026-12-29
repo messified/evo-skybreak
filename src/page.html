@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#071d49"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="EVO">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Play EVO Skybreak, a 3D island adventure. Explore twelve levels on the circle of fifths. Tune each note to light up EVO’s engraved sword and unlock the universe.">
+<meta name="description" content="Play as EVO or Scarlett, the angel warrior, and her cat Charlie. Explore twelve islands, light the sword and unlock the universe.">
 <meta property="og:title" content="EVO Skybreak">
 <meta property="og:description" content="Charge your jetpack, wield an engraved sword and tune the universe key. Play in your browser.">
 <meta property="og:type" content="website">
@@ -19,9 +19,13 @@
 <symbol id="heart" viewBox="0 0 24 24"><path fill="currentColor" d="M12 22 3 13C-4 5 6-2 12 6c6-8 16-1 9 7Z"/><path fill="url(#cherry)" d="M12 22 3 13C-4 5 6-2 12 6c6-8 16-1 9 7Z" stroke="#ff9489" stroke-width=".9"/><path fill="none" d="M4.4 8.5Q5 5.1 8.4 5.9" stroke="#ffe1be" stroke-width="2" stroke-linecap="round"/></symbol>
 <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M5 4Q5 1 8 3L21 11Q23 12 21 14L8 22Q5 23 5 20Z"/></symbol>
 </defs></svg>
-<canvas id="view" tabindex="-1" aria-label="EVO's floating island"></canvas>
+<canvas id="view" tabindex="-1" aria-label="Skybreak floating island"></canvas>
 <div id="home">
-<div id="heroArt"></div><div id="dots"></div>
+<div id="heroArt"><canvas id="cover" hidden aria-label="Scarlett the angel warrior flying with her cat Charlie"></canvas></div><div id="dots"></div>
+<div id="roster" role="group" aria-label="Choose a hero">
+ <button id="evo" aria-pressed="true" disabled><canvas width="96" height="96" aria-hidden="true"></canvas>EVO</button>
+ <button id="scarlett" aria-pressed="false" aria-label="Scarlett, angel warrior with her cat Charlie" disabled><canvas width="96" height="96" aria-hidden="true"></canvas><span>Scarlett<small>with Charlie</small></span></button>
+</div>
 <section id="splash">
 <svg id="logo" role="img" aria-label="EVO Skybreak" viewBox="0 0 510 263">
 <defs>
@@ -53,10 +57,15 @@
  </header>
  <div class="studioBody">
   <div class="dressing">
-   <div class="turnArea"><canvas id="turntable" aria-label="EVO in your chosen colors. Drag to turn."></canvas></div>
+   <div class="turnArea">
+    <canvas id="turntable" aria-label="EVO in your chosen colors. Drag to turn."></canvas>
+    <button id="closeView" class="focusTool" aria-label="Zoom in" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/><path class="plus" d="M10 7v6"/></svg></button>
+    <button id="catView" class="focusTool" aria-label="See Charlie up close" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><path d="M5 17Q6 14 9 11Q12 8 15 11Q18 14 19 17Q20 22 15 21Q12 20 9 21Q4 22 5 17Z"/><ellipse cx="4" cy="10" rx="2.3" ry="3.1" transform="rotate(-22 4 10)"/><ellipse cx="9" cy="5.5" rx="2.2" ry="3.3"/><ellipse cx="15" cy="5.5" rx="2.2" ry="3.3"/><ellipse cx="20" cy="10" rx="2.3" ry="3.1" transform="rotate(22 20 10)"/></g></svg></button>
+    <span id="catLabel" hidden>Charlie</span>
+   </div>
    <div class="spin">
     <button id="spinLeft" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
-    <span>Drag to turn</span>
+    <span id="turnHint">Drag to turn</span>
     <button id="spinRight" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
    </div>
   </div>
