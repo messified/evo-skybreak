@@ -1,74 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
-// Read from the hilt toward the point, one passage on each face.
-export const inscriptions=['FOLLOW THE SECOND SUN','FIND THE SLEEPING STAR']
-
-// Each path joins points on this grid. Spaces lift the engraving tool.
-// 01234
-// 56789
-// abcde
-// fghij
-// klmno
-// pqrst
-// uvwxy
-const script={
-  A:'u2y ko', C:'4fwj', D:'2jwf2 2w', E:'4fy fj', F:'0h4 hw',
-  G:'2fwy9 9h', H:'0u 4y ke', I:'2w ki', L:'0wy', N:'u0y4',
-  O:'2jwf2', P:'u02jf', R:'u02jf hy', S:'42aou', T:'f2j 2w',
-  U:'0fwj4', W:'0uhy4'
-}
-
-// Bake the incised strokes into a small mipmapped relief map once. A line
-// remains legible up close and resolves to gold flecks at running distance.
-let tablet
-function engrave(){
-  if(tablet)return tablet
-  const w=1024,h=256,rgba=new Uint8Array(w*h*4)
-  function cut(x,y,u,v){
-    const dx=u-x,dy=v-y,length=dx*dx+dy*dy
-    for(let j=Math.floor(Math.min(y,v))-7;j<=Math.max(y,v)+7;j++){
-      for(let i=Math.floor(Math.min(x,u))-7;i<=Math.max(x,u)+7;i++){
-        const t=T.MathUtils.clamp(((i-x)*dx+(j-y)*dy)/length,0,1)
-        const d=Math.hypot(i-x-t*dx,j-y-t*dy)
-        const k=4*(j*w+i)
-        rgba[k]=Math.max(rgba[k],255*(1-T.MathUtils.smoothstep(d,2.9,4.1)))
-        rgba[k+1]=Math.max(rgba[k+1],255*(1-T.MathUtils.smoothstep(d,4.6,6.4)))
-      }
-    }
-  }
-  inscriptions.forEach((line,face)=>{
-    const space=c=>c===' ' ? .63 : 1
-    const step=(w-48)/[...line].reduce((s,c)=>s+space(c),0)
-    let x=24
-    for(const c of line){
-      const cell=space(c)*step
-      const glyph=c===' ' ? 'cgmic' : script[c]
-      for(const path of glyph.split(' ')){
-        let a,b
-        for(const key of path){
-          const n=parseInt(key,36)
-          const u=x+cell*(.5+(n%5-2)*.16)
-          const v=64+128*face+(Math.floor(n/5)-3)*11
-          if(a!==undefined)cut(a,b,u,v)
-          a=u;b=v
-        }
-      }
-      x+=cell
-    }
-  })
-  // The lower rim catches light opposite the shadow inside each cut.
-  for(let k=8*w;k<rgba.length-8*w;k+=4){
-    rgba[k+2]=Math.max(0,rgba[k-8*w+1]-rgba[k+1])
-    rgba[k+3]=255
-  }
-  tablet=new T.DataTexture(rgba,w,h)
-  tablet.magFilter=T.LinearFilter
-  tablet.minFilter=T.LinearMipmapLinearFilter
-  tablet.generateMipmaps=true
-  tablet.needsUpdate=true
-  return tablet
-}
+import {engrave} from './sigils.js'
 
 const pearl=0,metal=1,light=2,inscribed=3,blade=4
 const pearlBlue=0x99a5e3,ink=0x100e28,gold=0xffaf26,sun=0xffdf83,aqua=0x42fbff
@@ -86,7 +19,7 @@ const progress=`
 // Grip at the local origin, point at +1.78 Y. All rigid parts share one draw.
 export function createBlade(){
   const root=new T.Group(),pieces=[]
-  root.name='EVO • Engraved sword'
+  root.name='Skybreak • Engraved sword'
   function add(g,color,finish=metal){
     if(g.index)g=g.toNonIndexed()
     g.deleteAttribute('uv')
@@ -134,8 +67,8 @@ export function createBlade(){
         const g=new T.BufferGeometry()
         g.setAttribute('position',new T.Float32BufferAttribute(points.flat(),3))
         g.computeVertexNormals()
-        const lettered=i===0&&row[0]>.365&&row[0]<=1.49
-        add(g,finish[i][0],blade+(lettered?inscribed:finish[i][1]))
+        const engraved=i===0&&row[0]>.365&&row[0]<=1.49
+        add(g,finish[i][0],blade+(engraved?inscribed:finish[i][1]))
       }
       lower=upper
     }
@@ -173,7 +106,7 @@ export function createBlade(){
   diamond(.218,.056,.068,.198,aqua,light)
   add(new T.OctahedronGeometry(1).scale(.04,.052,.141).translate(0,.218,0),0xe9ffff,light)
 
-  const uniforms={passages:{value:engrave()},time:{value:0},power:{value:0},tuned:{value:0}}
+  const uniforms={symbols:{value:engrave()},time:{value:0},power:{value:0},tuned:{value:0}}
   const material=new T.ShaderMaterial({
     uniforms,
     vertexShader:`
@@ -188,7 +121,7 @@ export function createBlade(){
       }`,
     fragmentShader:`
       ${progress}
-      uniform sampler2D passages;
+      uniform sampler2D symbols;
       uniform float time,power;
       varying vec4 paint;
       varying vec3 surface,eye,local;
@@ -215,10 +148,10 @@ export function createBlade(){
           c+=vec3(.28,.53,.7)*rim;
           if(kind>2.5){
             vec2 p=vec2(cell/12.,local.z>0. ? .25+local.x/.24 : .75-local.x/.24);
-            vec3 etch=texture2D(passages,p).rgb;
+            vec3 etch=texture2D(symbols,p).rgb;
             // Each groove has a silver floor while asleep. As the note
             // passes, gold fills the cut and aqua shines under its lip.
-            vec3 glyph=mix(vec3(.42,.51,.67),flare+vec3(.15,.17,.37)*(sweep+power+.7*full),lit);
+            vec3 glyph=mix(vec3(.64,.77,.96),vec3(1.,.82,.24)+vec3(.15,.17,.37)*(sweep+power+.7*full),lit);
             float lip=smoothstep(.030,.060,x)*(1.-gap);
             c=c*.42+lit*(vec3(.008,.115,.22)+cyan*lip*(.41+.18*full+.15*sweep));
             c=mix(c,vec3(.03,.012,.08)+lit*vec3(.36,.115,.02),etch.g);
@@ -255,7 +188,7 @@ export function createBlade(){
   root.add(new T.Mesh(mergeGeometries(pieces),material))
   for(const g of pieces)g.dispose()
   // Edge light sits inside the blade's mid-plane. Opaque steel masks
-  // its center so that bloom never washes out the engraved passages.
+  // its center so that bloom never washes out the engraved symbols.
   const glow=new T.Mesh(new T.PlaneGeometry(.62,1.64).translate(0,1.065,0),new T.ShaderMaterial({
     uniforms,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
     vertexShader:`
@@ -271,12 +204,16 @@ export function createBlade(){
       void main(){
         float full=smoothstep(11.84,12.,tuned);
         float edge=.106*(1.-smoothstep(1.49,1.80,at.y));
-        float fall=max(0.,abs(at.x)-edge);
-        float aura=exp2(-fall*(32.-12.*full))*(1.-smoothstep(.195,.305,abs(at.x)));
-        aura*=smoothstep(.265,.368,at.y)*(1.-smoothstep(1.745,1.885,at.y));
+        // Round the light off at the newly awakened symbol instead of
+        // cutting a bright rectangle across the whole width of the blade.
+        float end=.365+1.125/12.*tuned+full*.26;
+        float beyond=max(.38-at.y,at.y-end+.018);
+        float fall=length(max(vec2(0.),vec2(abs(at.x)-edge,beyond)));
+        float aura=exp2(-fall*(41.-8.*full))*(1.-smoothstep(.105,.174,fall));
+        aura*=smoothstep(0.,.32,tuned)*smoothstep(.247,.353,at.y);
         float pulse=.5+.5*cos(7.*at.y-time*3.1);
         vec3 c=mix(vec3(.05,.78,1.),vec3(1.,.66,.10),full*.62*pulse);
-        gl_FragColor=vec4(c,awake(at.y)*aura*(.47+.24*power+.23*full));
+        gl_FragColor=vec4(c,aura*(.32+.22*power+.1*full));
         #include <colorspace_fragment>
       }`
   }))

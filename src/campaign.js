@@ -1,7 +1,7 @@
 import {notes} from './tones.js';
 
-// A completed inscription survives retries, replays and expired run saves.
-// Only a successful tune of the next unearned note can extend it.
+// Lit symbols survive retries, replays and expired run saves.
+// Only tuning the next unearned note can light another.
 const key='skybreak-unlocked-v1';
 export function createCampaign(storage=()=>window.localStorage){
  function read(){

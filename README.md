@@ -2,7 +2,7 @@
 
 [Play EVO Skybreak in your browser](https://main.d7nkr69m10v23.amplifyapp.com/)
 
-The engraved sword holds the key to the universe. Visit twelve islands around the circle of fifths. Tune one note per island to light the engraving, from the hilt to the tip. Tune B on Astral Crown to open the gate.
+The sword holds the key to the universe. Visit twelve islands around the circle of fifths. Tune one note per island to light a symbol, starting at the hilt and ending at the tip. Tune B on Astral Crown to open the gate.
 
 ## Play
 
@@ -23,7 +23,7 @@ If the game goes into the background, it pauses and tries to save your run in th
 
 On the start screen, tap **EVO** or **Scarlett with Charlie**. Then choose **Play** or **Continue**. You can switch heroes between runs. They share all twelve levels, best times and sword engravings.
 
-Scarlett is an angel warrior with a gold halo and feathered wings. Her cat Charlie runs alongside her, hops when she collects rings and flies with her on the jetpack course. He stays clear of sword close-ups and cannot take damage. The same controls and battle rules apply to both heroes.
+Scarlett is an angel warrior with a crimson ponytail, a gold halo and crystal wings. Her indigo spirit cat Charlie runs alongside her, hops when she collects rings and flies with her on the jetpack course. He stays clear of sword close-ups and cannot take damage. The same controls and battle rules apply to both heroes.
 
 ## Customize your hero
 
@@ -52,7 +52,7 @@ On a touchscreen, start on the stick or drag on open space on its side of the sc
 
 A quick swipe draws the sword from your hero’s back. A short close-up follows the sweep toward a nearby alien. Swipe either way while steering. A cut can defeat multiple aliens and clear incoming shots. Each defeat charges the same armor as a blast. The camera stays in chase view with Reduce Motion enabled.
 
-Choose **Sword** in **How to play** or **Pause** to inspect both engraved faces. **Turn over** reveals the other passage. Decoding the inscriptions is left for a future chapter.
+Choose **Sword** in **How to play** or **Pause**. Each note lights one symbol on the blade. Tap a note below the sword to hear it and see its symbol up close, even before you reach that level. **Turn over** reveals twelve star charts. On each one a diamond marks the note and a line points to its perfect fifth, seven semitones clockwise. The last one leads from B back to F♯.
 
 ### The circle of fifths
 

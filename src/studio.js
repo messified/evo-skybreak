@@ -7,7 +7,7 @@ const selected=(el,yes)=>el.setAttribute('aria-pressed',String(yes));
 const check='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
 
 // Only the saved look reaches the game. Preview and shuffle edit a draft.
-export function createStudio(display,setMode){
+export function createStudio(display,setMode,campaign){
  const studio=$('studio'),canvas=$('turntable'),swatches=$('swatches');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let hero=loadHero(),draft,part,angle,target,clock,pointer,last=0;
@@ -15,9 +15,9 @@ export function createStudio(display,setMode){
  const outfits={evo:loadLook(),scarlett:loadLook(undefined,'scarlett')};
  let saved=outfits[hero],palettes=colorsFor(hero);
  const cover=$('cover');
- let repaint=true;
+ let repaint=true,lastTuned=-1;
  function drawCover(){
-  if(!repaint||hero!=='scarlett'||document.body.dataset.mode!=='home')return;
+  if(hero!=='scarlett'||(!repaint&&lastTuned===campaign.earned)||document.body.dataset.mode!=='home')return;
   const w=innerWidth,h=innerHeight;
   const ratio=Math.min(2,1920/Math.max(w,h),Math.sqrt(1700000/(w*h)));
   cover.width=Math.max(1,Math.round(w*ratio));cover.height=Math.max(1,Math.round(h*ratio));
@@ -25,7 +25,7 @@ export function createStudio(display,setMode){
   const top=$('roster').getBoundingClientRect().bottom/h;
   const bottom=$('splash').getBoundingClientRect().top/h;
   display.preview(cover,{...saved,hero},0,1.74,0,{cover:true,top,bottom});
-  display.endPreview();repaint=false
+  display.endPreview();repaint=false;lastTuned=campaign.earned
  }
  window.addEventListener('resize',()=>{repaint=true});
  const tabs=Array.from($('parts').children);
@@ -42,8 +42,8 @@ export function createStudio(display,setMode){
   const photo=document.createElement('canvas');
   photo.width=photo.height=192;
   display.preview(photo,{...outfits[id],hero:id},0,0,0,'portrait');
-  const focus=id==='scarlett'?104:106;
-  $(id).firstElementChild.getContext('2d').drawImage(photo,(192-focus)/2,id==='scarlett'?20:1,focus,focus,0,0,96,96)
+  const focus=id==='scarlett'?69:106;
+  $(id).firstElementChild.getContext('2d').drawImage(photo,(192-focus)/2,id==='scarlett'?26:1,focus,focus,0,0,96,96)
  }
  function apply(){
   saved=outfits[hero];palettes=colorsFor(hero);

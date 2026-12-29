@@ -3,7 +3,8 @@ import {createHero} from './hero.js';
 import {createSword} from './sword.js';
 import {createWings} from './wings.js';
 import {createCharlie} from './charlie.js';
-import {createSky} from './sky.js';
+import {atmosphereNoise} from './sky.js';
+import {poster} from './poster.js';
 import {createLens} from './lens.js';
 
 // An isolated display stand. The hero's shell, face and blade use their
@@ -18,6 +19,7 @@ function studio(scene,uniforms){
   fragmentShader:`
    uniform float aspect,time,angel;
    varying vec2 st;
+   ${poster}
    void main(){
     vec2 p=(st-.5)*vec2(aspect,1.);
     float r=length(p);
@@ -43,6 +45,7 @@ function studio(scene,uniforms){
     c+=mix(vec3(.23,.7,.95),vec3(1.,.68,.38),angel*seed)*dust*(.48+.3*sin(time*1.8+seed*70.));
     vec2 pool=vec2(p.x*2.7,(p.y+.414)*18.);
     c+=vec3(.005,.175,.42)*exp(-dot(pool,pool));
+    if(framing.z>0.)c=coverArt(st,aspect);
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
    }`
@@ -100,12 +103,12 @@ function studio(scene,uniforms){
    }`
  }));
  pad.position.y=-.026;scene.add(pad);
- return {backdrop,pad}
+ return {pad}
 }
 
 // WebGL and Canvas2D number rows in opposite directions. Reuse the same
 // pixel storage, including row views, for the entire time the panel is open.
-function surface(canvas){
+export function surface(canvas){
  const {width:w,height:h}=canvas,ctx=canvas.getContext('2d',{alpha:false});
  const image=ctx.createImageData(w,h),pixels=new Uint8Array(image.data.buffer);
  const stride=4*w,tmp=new Uint8Array(stride);
@@ -124,11 +127,10 @@ export function createFitting(renderer,campaign,reduced){
  const model=createHero();scene.add(model.root);
  const sword=createSword(scene,model);
  const idle={slash:0,equipped:false};
- const uniforms={time:{value:0},aspect:{value:1},yaw:{value:0},angel:{value:0},kitty:{value:0}};
- const {backdrop,pad}=studio(scene,uniforms);
+ const uniforms={framing:{value:new T.Vector3()},brush:{value:atmosphereNoise()},time:{value:0},aspect:{value:1},yaw:{value:0},angel:{value:0},kitty:{value:0}};
+ const {pad}=studio(scene,uniforms);
  const wings=createWings(model),cat=createCharlie();
  scene.add(cat.root);
- let sky,heavens;
  const lens=createLens(renderer,camera,true);
  const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false,colorSpace:T.SRGBColorSpace});
  let output;
@@ -147,9 +149,9 @@ export function createFitting(renderer,campaign,reduced){
    camera.clearViewOffset();
    camera.fov=16.65*Math.max(1,(angel?.96:.76)/camera.aspect);
    if(face){
-    const frame=Math.max(angel?1.78:1.92,1.42/camera.aspect);
+    const frame=Math.max(angel?1.72:1.92,1.42/camera.aspect);
     camera.fov=2*Math.atan(frame/20)*180/Math.PI;
-    camera.setViewOffset(w,h,0,-h*(angel?.48:.52)/frame,w,h)
+    camera.setViewOffset(w,h,0,-h*(angel?.615:.52)/frame,w,h)
    }
    if(kitty)camera.fov=16.65*Math.max(1,.94/camera.aspect);
    if(cover){
@@ -162,18 +164,18 @@ export function createFitting(renderer,campaign,reduced){
    }
    camera.updateProjectionMatrix()
   }
-  if(cover&&!sky){
-   heavens=new T.Group();scene.add(heavens);sky=createSky(heavens,camera,true)
-  }
-  if(heavens)heavens.visible=cover;
-  if(cover)sky(t,{},false,11);
-  backdrop.visible=pad.visible=!cover;
+  if(cover){
+   const v=camera.view;
+   uniforms.framing.value.set(.5-v.offsetX/v.fullWidth,.5+v.offsetY/v.fullHeight,
+    20*Math.tan(camera.fov*Math.PI/360))
+  }else uniforms.framing.value.z=0;
+  pad.visible=!cover;
   pad.scale.x=angel&&!kitty?1.24:1;
   uniforms.angel.value=+angel;uniforms.kitty.value=+kitty;
   uniforms.time.value=reduced.matches?0:t;uniforms.yaw.value=angle;
   model.setLook(look);
   model.root.position.set(angel&&view!=='portrait'&&!face?-.13:0,0,0);
-  model.root.rotation.set(cover?.09:0,cover?-.38:angle,cover?.12:0,'YXZ');
+  model.root.rotation.set(cover?-.035:0,cover?-.27:angle,cover?.085:0,'YXZ');
   const pose={dt,reduced:reduced.matches,jetpack:cover,attack:cover?.45:0,thrust:cover?.7:0};
   model.update(t,pose);
   wings.root.visible=angel;
@@ -185,7 +187,8 @@ export function createFitting(renderer,campaign,reduced){
    cat.root.rotation.set(0,kitty?angle:cover?-.41:-.25,cover?-.16:0);
    cat.update(t,{dt,move:0,flight:cover,reduced:reduced.matches,victory:kitty&&wave,preview:kitty})
   }
-  sword.equip(uniforms.time.value,idle,false,campaign.earned);
+  if(cover)sword.present(t,campaign.earned);
+  else sword.equip(uniforms.time.value,idle,false,campaign.earned);
   model.root.visible=!kitty;
   // No resize, clear or copy from the game's visible framebuffer.
   const previous=renderer.getRenderTarget();

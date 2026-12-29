@@ -1,66 +1,71 @@
 import * as T from 'three'
 
-// Scarlett shares the animation rig, hands, charge plates and sword grips.
-// Only her head is exchanged. Her regalia ride in the original joint batches.
+// Scarlett's high ponytail, star jewelry and stage jacket are built around
+// the same animation pivots, charge stages and grip anchors as EVO.
 export function createScarlett({
-  chest,pelvis,limbs,node,add,ball,pipe,shell,sticker,oval,
-  paint,gloss,fire,flat,flesh,enamel,frame,roots,browTint,complexion,regalia,gemstone,iris
+  chest,pelvis,limbs,node,add,ball,box,pipe,shell,sticker,oval,
+  paint,pearl,fire,flat,flesh,enamel,conduit,blade,frame,roots,browTint,complexion,regalia,gemstone,iris
 }){
-  const head=node(null,0,281,8),hair=node(head,0,153,0)
+  const head=node(null,0,308,8),hair=node(head,0,153,0)
   const eyes=node(head,0,111,0),lids=node(head),mouth=node(head,0,43,0)
   head.name='Scarlett'
-  const gold=0xffb62f,sun=0xffe28b,crimson=0xd01833,velvet=0x54102b
-  const skin=0xffbe8e,ink=0x210d25,light=0xff4162
-  const face=[[0,9,13,56],[10,44,71,36],[30,87,103,19],[61,126,125,6],
-    [97,145,135,1],[133,151,139],[187,155,140],[240,150,132],[303,110,99],[346,12,16]]
+  head.scale.setScalar(.72)
+  const gold=0xffbb3e,champagne=0xffec9f,velvet=0x25163b,ink=0x100921
+  const skin=0xffbe8e,light=0xff217b,steel=0xffffff,cloth=0x141027
+  const face=[[0,8,9,71],[8,33,51,46],[26,66,92,23],[48,93,112,13],
+    [79,121,127,6],[106,134,136,1],[143,139,138],[187,142,137],[240,140,129],[303,102,99],[346,12,16]]
   shell(head,face,skin,flesh,40)
-  // Faceted gems share the selected light color across the entire suit.
-  function ruby(o,x,y,z,w,h,d,sign=1){
-    const corners=[[0,1],[.84,.27],[1,-.08],[0,-1],[-1,-.08],[-.84,.27]]
-    const pos=[]
-    function vertex(p,s,k){return [x+p[0]*s*w,y+p[1]*s*h,z+sign*k*d]}
-    function facet(a,b,c){pos.push(...a,...(sign>0?c:b),...(sign>0?b:c))}
-    corners.forEach((p,i)=>{
-      const q=corners[(i+1)%corners.length]
-      const a=vertex(p,1,0),b=vertex(q,1,0),c=vertex(q,.52,1),e=vertex(p,.52,1)
-      facet(a,b,c);facet(a,c,e);facet(e,c,[x,y,z+d*1.08*sign])
-    })
-    const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-    g.computeVertexNormals()
-    add(o,g,light,enamel,gemstone)
+
+  // The same four-ray star appears on her earrings, lapel and cuffs.
+  function star(o,x,y,z,w,h,color,role=regalia,angle=0){
+    const shape=new T.Shape()
+    for(let i=0;i<=8;i++){
+      const a=i*Math.PI/4,r=i%2?.36:1
+      shape[i?'lineTo':'moveTo'](w*Math.cos(a)*r,h*Math.sin(a)*r)
+    }
+    const g=new T.ExtrudeGeometry(shape,{depth:3,bevelSize:1,bevelThickness:1,bevelSegments:1})
+    g.rotateZ(angle).translate(x,y,z)
+    add(o,g,color,role===gemstone?flat:enamel,role)
   }
   for(const s of [-1,1]){
-    ball(head,[s*148,95,0],[34,42,26],skin,flesh)
-    ball(head,[s*159,96,16],[15,22,12],0xdb795d,paint,10,complexion)
+    ball(head,[s*136,99,0],[30,39,25],skin,flesh)
+    ball(head,[s*151,99,16],[15,22,12],0xdb795d,paint,10,complexion)
     const eye=(shape,z,c)=>sticker(eyes,s,shape,z,c,111,0,face)
-    // Raised outer lashes, a dark upper iris and reflected light below.
-    eye([[15,114],[26,137],[45,151],[73,155],[94,149],[108,140],[124,147],
-      [110,128],[102,100],[88,80],[68,71],[43,73],[25,83],[17,99]],6,ink)
-    eye([[19,109],[32,132],[50,142],[74,144],[93,136],[101,124],
-      [96,100],[83,83],[66,76],[44,77],[30,85],[22,97]],10,0xfffaff)
-    const lid=x=>143-Math.pow(x-62,2)*.0105
-    sticker(eyes,s,oval(57,111,32,35,lid),16,0x04152d,111,iris,face)
-    eye([[88,142],[106,133],[118,137],[105,123]],9,ink)
-    pipe(lids,[[20*s,112,148],[55*s,102,137],[90*s,109,118],[110*s,119,102]],4,ink,flat,9)
-    sticker(head,s,[[19,151],[43,161],[81,176],[108,172],[86,185],[60,183],[30,166]],
-      8,0x60142a,0,browTint,face)
-    // An optional lighter frame follows the wider eyes.
-    const contour=[[14,124],[28,151],[82,157],[130,151],[138,132],[125,89],
-      [96,71],[47,69],[26,82],[14,124]]
-    const glass=(x,y)=>177-.0036*x*x-.001*(y-114)**2
+    // Outer corners rise into two long ink flicks. The iris tucks under
+    // the upper lash rather than floating like a round decal.
+    eye([[17,109],[36,126],[65,139],[94,143],[112,137],[103,116],
+      [93,102],[78,92],[55,88],[33,94]],6,0x100822)
+    eye([[73,137],[99,140],[121,155],[112,135],[96,121]],7,0x100822)
+    eye([[86,123],[114,133],[124,138],[109,120],[96,116]],7,0x100822)
+    eye([[21,107],[38,119],[63,128],[85,131],[99,127],[94,110],
+      [81,99],[63,92],[42,94],[31,98]],11,0xfff9ff)
+    const lid=x=>Math.min(129,105+.39*x)
+    const irisShape=oval(56,113,23,26,lid).map(([x,y])=>[x,Math.max(y,91+.007*(x-55)**2)])
+    sticker(eyes,s,irisShape,16,0x04152d,111,iris,face)
+    eye([[17,109],[42,130],[65,140],[92,144],[110,136],[105,121],
+      [94,130],[73,131],[51,125],[33,116]],20,0x100822)
+    eye([[88,140],[104,141],[120,152],[108,131],[97,126]],21,0x100822)
+    pipe(lids,[[20*s,109,148],[55*s,103,137],[90*s,113,118],[112*s,127,94]],4,ink,flat,10)
+    sticker(head,s,[[17,141],[44,151],[82,168],[109,166],[86,177],[62,173],[29,154]],
+      8,0x421333,0,browTint,face)
+    // Optional glasses and temples follow the new cheek profile.
+    const contour=[[14,124],[28,149],[82,157],[120,152],[131,132],[119,93],
+      [94,78],[47,76],[26,87],[14,124]]
+    const glass=(x,y)=>176-.0039*x*x-.001*(y-114)**2
     pipe(head,contour.map(([x,y])=>[s*x,y,glass(x,y)]),5,ink,enamel,32,frame)
-    pipe(head,[[s*135,142,107],[s*152,133,65],[s*162,122,0]],6,ink,enamel,7,frame)
-    ball(head,[s*128,150,112],[5,2,4],0xffffff,flat,8,frame)
-    // Teardrop ear cuffs with a rose inset.
-    ball(head,[s*163,70,49],[16,16,12],gold,enamel)
-    add(head,new T.OctahedronGeometry(1).scale(13,25,12).translate(s*164,42,51),sun,enamel)
-    ruby(head,s*164,42,58,9,18,10)
+    pipe(head,[[s*129,142,108],[s*146,133,65],[s*154,122,0]],6,ink,enamel,7,frame)
+    ball(head,[s*123,148,114],[5,2,4],0xffffff,flat,8,frame)
+    ball(head,[s*160,75,51],[10,10,8],gold,enamel)
+    pipe(head,[[s*160,72,51],[s*166,59,55],[s*170,42,58]],3,gold,enamel)
+    star(head,s*170,37,57,17,26,champagne)
+    star(head,s*170,37,62,8,15,light,gemstone)
   }
-  pipe(head,[[-17,115,176],[0,120,180],[17,115,176]],7,ink,enamel,5,frame)
-  ball(head,[0,82,134],[5,8,9],0xf79a72,flesh)
-  pipe(mouth,[[-26,5,128],[-15,-1,130],[0,-4,131],[15,-1,130],[26,6,128]],3.1,0x531225,flat,12)
-  pipe(mouth,[[-9,-9,128],[0,-10,129],[9,-9,128]],1.7,0xffd4ac,flat,6,complexion)
+  pipe(head,[[-17,115,175],[0,120,179],[17,115,175]],6,ink,enamel,5,frame)
+  // A soft, angled nose and off-center smile.
+  sticker(head,1,[[1,86],[7,74],[-1,71],[-5,73]],6,0xd8785b,0,complexion,face)
+  pipe(mouth,[[-26,7,126],[-15,0,130],[0,-2,132],[13,0,130],[22,3,128]],2.9,0x591331,flat,12)
+  pipe(mouth,[[-8,-7,127],[0,-8,129],[9,-7,127]],1.7,0xffd4ac,flat,6,complexion)
+  sticker(head,-1,[[86,83],[103,90],[96,82],[84,78]],5,0xff356b,0,gemstone,face)
 
   // Loft a fluted lock over a curved spine. Each knot controls width and
   // depth independently. The last channel sets how far its tip can sway.
@@ -105,44 +110,47 @@ export function createScarlett({
     const offset=128+Math.round(123*Math.sin(knots.at(-1)[0]*.021))
     add(hair,g,(offset<<16)|(Math.round(sway*255)<<8),fire)
   }
-  ball(hair,[0,70,-45],[180,157,161],0x991533,paint,22,roots)
-  ball(hair,[0,5,-72],[169,139,121],0x76112c,paint,18,roots)
-  // Sweep the crown up to an off-center clasp. The parted fringe sits
-  // behind the tiara and clears the eyes even when the head banks.
+  ball(hair,[0,70,-45],[163,152,161],0x991533,paint,22,roots)
+  ball(hair,[0,5,-72],[145,134,121],0x76112c,paint,18,roots)
+  // High, off-center part. Broad bangs cut diagonally above one brow
+  // while narrower flyaways carry the silhouette through turns.
   for(const s of [-1,1]){
-    lock([[13,327,27,63,52],[95*s,301,58,73,68],[151*s,235,55,49,62],
-      [165*s,146,32,41,45],[142*s,50,1,16,22],[122*s,29,-28,1,1]],.07)
-    lock([[17,322,33,30,32],[62*s,295,103,63,48],[119*s,240,108,41,36],
-      [132*s,190,101,21,15],[114*s,159,112,1,1]],.015)
-    lock([[145*s,215,69,37,27],[151*s,158,80,28,23],[141*s,88,84,19,16],
-      [131*s,42,108,13,13],[150*s,14,95,1,1]],.18)
-    lock([[162*s,217,8,29,41],[174*s,171,-31,32,49],[170*s,76,-56,35,46],
-      [130*s,9,-85,25,30],[104*s,8,-123,1,1]],.19)
-    lock([[147*s,126,-21,34,35],[152*s,161,-102,44,52],[110*s,245,-143,57,58],
+    lock([[13,327,27,63,52],[95*s,301,58,68,68],[143*s,235,55,39,62],
+      [151*s,146,32,28,42],[132*s,50,1,12,22],[114*s,29,-28,1,1]],.07)
+    lock([[17,322,33,30,32],[62*s,295,103,63,48],[112*s,240,108,41,36],
+      [129*s,189,101,21,15],[109*s,159,112,1,1]],.015)
+    lock([[129*s,224,86,28,27],[138*s,151,93,19,22],[128*s,88,99,12,16],
+      [123*s,37,119,10,11],[144*s,-9,104,1,1]],.18)
+    lock([[148*s,217,8,26,41],[158*s,171,-31,27,49],[152*s,76,-56,26,46],
+      [130*s,9,-85,23,30],[104*s,8,-123,1,1]],.19)
+    lock([[139*s,126,-21,34,35],[144*s,161,-102,44,52],[105*s,245,-143,57,58],
       [68,299,-132,15,28]],0,[0,0,-1])
   }
-  // Layered side part with tapered, overlapping tips. Each wide lock
-  // starts under the next so there is no exposed cut in the fringe.
   lock([[-133,221,26,13,11],[-93,291,72,61,65],[9,333,59,50,58],
     [80,298,94,25,29],[117,253,95,1,1]])
-  lock([[66,270,66,12,11],[50,307,113,38,39],[3,297,141,43,36],
-    [-50,251,151,34,23],[-99,226,135,23,16],[-117,184,116,1,1]],.04)
-  lock([[4,304,77,9,12],[52,323,99,32,29],[97,295,123,37,35],
-    [142,247,109,28,21],[145,192,104,13,12],[133,169,122,1,1]],.045)
-  lock([[67,300,111,9,8],[22,320,142,17,16],[-30,287,173,15,11],
-    [-68,252,164,11,8],[-110,238,144,1,1]],.025)
-  lock([[31,325,90,10,9],[-36,346,87,25,28],[-95,314,111,25,25],
-    [-145,250,110,17,16],[-149,181,89,1,1]],.055)
-  lock([[48,301,73,7,8],[8,329,114,31,34],[-61,316,143,32,28],
-    [-112,274,130,24,20],[-139,237,120,1,1]],.022)
-  lock([[62,329,85,7,6],[92,308,133,13,14],[110,278,152,13,11],
-    [138,245,139,11,7],[157,225,112,1,1]],.037)
-  for(const s of [-1,1]){
-    lock([[s*152,244,63,11,15],[s*169,200,62,20,26],[s*163,128,65,14,17],
-      [s*181,78,36,9,11],[s*183,49,21,1,1]],.15)
-    lock([[s*156,185,86,9,12],[s*142,143,106,14,13],[s*135,87,107,12,9],
-      [s*127,43,127,7,7],[s*146,24,120,1,1]],.14)
+  lock([[56,275,76,12,11],[40,308,114,47,39],[11,272,145,56,38],
+    [-37,217,156,42,26],[-91,184,138,25,17],[-132,139,108,1,1]],.04)
+  lock([[47,296,92,9,12],[80,314,99,34,29],[108,282,122,32,35],
+    [132,236,108,27,22],[135,179,108,13,12],[114,161,122,1,1]],.045)
+  lock([[51,298,115,9,8],[33,308,146,19,16],[2,265,178,19,12],
+    [-49,218,179,13,8],[-98,194,155,1,1]],.025)
+  lock([[35,328,83,10,9],[-34,352,83,27,28],[-99,314,113,28,25],
+    [-145,250,110,17,16],[-145,175,89,1,1]],.055)
+  lock([[61,295,73,7,8],[8,335,114,34,34],[-62,312,143,39,28],
+    [-111,247,134,27,22],[-145,206,103,1,1]],.022)
+  lock([[81,245,80,12,10],[29,205,136,22,18],[-8,175,145,14,13],
+    [-41,151,139,1,1]],.037)
+  lock([[-42,271,133,9,12],[-98,220,152,19,16],[-130,154,127,21,16],
+    [-127,69,110,11,10],[-145,23,128,1,1]],.25)
+  lock([[54,308,108,8,9],[67,267,149,14,12],[59,217,145,11,7],
+    [68,168,139,1,1]],.075)
+  // Two gold pins replace the old crown.
+  for(const i of [0,1]){
+    pipe(hair,[[88+i*11,96-i*19,156],[122+i*6,109-i*18,143],
+      [158,120-i*17,112]],4.5,gold,enamel,10)
   }
+  star(hair,103,90,157,18,26,champagne,regalia,-.29)
+  star(hair,103,90,162,8,14,light,gemstone,-.29)
   lock([[-124,115,-92,23,35],[-63,179,-161,58,59],[11,266,-169,61,63],
     [83,319,-128,25,24]],0,[0,0,-1])
   // Swept bands gather into the clasp across the back of the head, the
@@ -157,98 +165,158 @@ export function createScarlett({
     [68,157,-195,51,39],[106,247,-163,35,29],[97,306,-134,14,16]],0,[0,0,-1])
   lock([[-60,47,-116,19,18],[5,39,-164,23,24],[94,71,-158,33,23],
     [142,176,-111,30,26],[104,269,-120,12,12]],.02,[0,0,-1])
-  // A tied high ponytail trails to her left, above the pack's exhaust.
-  ball(hair,[100,159,-150],[74,67,73],crimson,enamel,22)
+  // The tail arcs above the crown then trails out beyond the shoulder,
+  // so the color dip is visible from the front and during flight.
+  ball(hair,[100,165,-150],[69,72,73],velvet,paint,16)
   for(const s of [-1,1]){
-    const clasp=new T.TorusGeometry(70,s===1?11:8,8,28)
-    clasp.rotateY(1.79).rotateZ(.39).translate(108+16*s,166+8*s,-157)
+    const clasp=new T.TorusGeometry(70,8,8,24)
+    clasp.rotateY(1.79).rotateZ(.58).translate(106+16*s,177+12*s,-157)
     add(hair,clasp,gold,enamel)
   }
-  gem(hair,103,158,-223,51,59,15,velvet)
-  gem(hair,103,158,-233,45,55,13,gold)
-  gem(hair,103,158,-243,36,44,9,sun)
-  ruby(hair,103,158,-248,27,36,14,-1)
-  lock([[116,331,-161,50,48],[199,361,-187,79,76],[279,294,-214,79,71],
-    [284,185,-220,72,61],[265,100,-236,52,43],[296,47,-258,28,30],
-    [357,53,-237,1,1]],1)
-  lock([[123,329,-142,34,44],[195,353,-126,55,37],[262,298,-143,51,42],
-    [272,208,-153,41,39],[243,144,-165,30,26],[243,85,-161,1,1]],.74)
-  lock([[133,327,-189,33,41],[217,339,-241,54,46],[271,278,-264,56,44],
-    [254,179,-279,53,38],[230,107,-289,36,26],[248,47,-277,21,16],
-    [281,23,-241,1,1]],.97)
-  lock([[125,349,-186,31,23],[224,380,-208,42,37],[306,303,-202,55,42],
-    [327,203,-190,27,29],[355,171,-178,11,11],[383,185,-180,1,1]],.71)
-  lock([[136,305,-171,29,42],[171,265,-197,47,48],[186,180,-211,39,36],
-    [157,93,-197,26,22],[167,33,-161,1,1]],.73)
-  lock([[130,355,-156,20,16],[198,388,-134,34,27],[260,359,-132,33,24],
-    [304,309,-158,26,24],[308,250,-152,18,17],[284,203,-125,1,1]],.64)
-  lock([[165,333,-142,15,20],[237,298,-104,28,21],[247,230,-121,27,22],
-    [219,146,-135,15,19],[228,102,-114,1,1]],.73)
-  lock([[166,327,-217,15,20],[201,339,-268,23,22],[238,299,-308,25,18],
-    [223,215,-311,18,15],[180,153,-272,12,12],[169,107,-259,1,1]],.86)
-  lock([[275,300,-220,20,31],[317,234,-259,31,29],[306,161,-278,29,23],
-    [295,115,-285,19,15],[318,77,-296,17,18],[363,86,-289,1,1]],.94)
-  // A chased diadem with a faceted stone and two trailing gold bands.
-  for(const s of [-1,1]){
-    pipe(head,[[0,215,179],[53*s,228,176],[109*s,241,149],[154*s,245,95],[180*s,230,35]],
-      12,gold,enamel,15)
-    pipe(head,[[0,213,188],[53*s,226,185],[109*s,239,158],[154*s,243,104]],
-      3.5,sun,flat,12)
-    pipe(head,[[10*s,211,174],[67*s,205,161],[123*s,219,143],[168*s,237,70]],
-      5,gold,enamel,13)
-    ball(head,[100*s,234,163],[13,14,11],sun,enamel)
-  }
-  function gem(o,x,y,z,w,h,d,col,k=enamel,tag=0){
-    add(o,new T.OctahedronGeometry(1).scale(w,h,d).translate(x,y,z),col,k,tag)
-  }
-  gem(head,0,233,183,50,64,17,gold)
-  gem(head,0,233,193,37,48,16,sun)
-  gem(head,0,233,204,26,35,12,velvet)
-  ruby(head,0,233,210,22,31,12)
-  gem(head,-6,245,223,3,7,2,0xffffff,flat)
+  star(hair,91,182,-234,45,59,champagne)
+  star(hair,91,182,-239,29,43,light,gemstone)
+  lock([[113,345,-159,53,49],[199,417,-185,70,68],[281,389,-212,80,77],
+    [323,247,-221,69,64],[303,96,-224,52,45],[338,-20,-248,38,32],
+    [424,-36,-235,1,1]],1)
+  lock([[129,346,-146,34,44],[210,407,-128,57,39],[275,343,-139,60,46],
+    [290,206,-152,45,37],[258,97,-153,34,24],[285,3,-154,1,1]],.77)
+  lock([[133,345,-189,33,41],[216,388,-241,57,50],[303,297,-264,59,44],
+    [283,146,-277,54,37],[241,21,-282,38,27],[255,-69,-279,21,17],
+    [314,-110,-261,1,1]],.97)
+  lock([[132,371,-182,31,23],[232,445,-195,48,37],[337,370,-202,55,48],
+    [378,224,-178,34,29],[414,161,-176,17,16],[458,177,-184,1,1]],.75)
+  lock([[136,305,-171,29,42],[183,257,-197,49,48],[218,160,-211,42,36],
+    [185,78,-197,24,22],[197,1,-161,1,1]],.73)
+  lock([[136,365,-156,20,16],[216,441,-134,34,27],[301,421,-133,37,24],
+    [359,352,-151,19,17],[394,293,-156,1,1]],.74)
+  lock([[161,344,-142,15,20],[221,313,-104,28,21],[247,230,-121,27,22],
+    [204,132,-135,14,19],[216,76,-114,1,1]],.73)
+  lock([[161,352,-217,15,20],[211,397,-261,32,22],[272,326,-298,31,26],
+    [243,224,-311,23,20],[210,149,-272,14,15],[216,74,-262,1,1]],.86)
+  lock([[284,340,-212,20,31],[358,248,-259,31,29],[341,131,-273,31,22],
+    [324,34,-276,19,15],[362,-6,-290,16,18],[413,12,-289,1,1]],.94)
 
-  // Narrow gilded pauldrons, fitted plate over the bodysuit, and
-  // articulated crimson hip guards move with the shared combat rig.
-  const trim=(o,rows,col,n=12)=>shell(o,rows,col,enamel,n,regalia)
-  trim(chest,[[227,100,84],[245,119,91],[270,102,79],[281,84,68]],crimson)
-  trim(chest,[[265,106,81],[273,106,81],[279,92,76]],gold)
-  trim(chest,[[224,108,90],[230,119,98],[235,119,96]],gold)
-  gem(chest,0,156,147,51,56,12,velvet,enamel,regalia)
-  gem(chest,0,156,155,45,50,14,gold,enamel,regalia)
-  gem(chest,0,156,164,33,38,11,sun,enamel,regalia)
-  ruby(chest,0,156,170,26,32,12)
-  trim(pelvis,[[9,118,93],[28,117,91],[53,114,92],[58,106,82]],crimson)
-  trim(pelvis,[[8,120,94],[17,121,95],[21,119,94]],gold)
-  for(const s of [-1,1]){
-    const front=s*111
-    gem(pelvis,0,33,front,43,32,13,gold,enamel,regalia)
-    gem(pelvis,0,33,front+s*9,23,21,11,crimson,enamel,regalia)
-    for(const d of [-1,1]){
-      pipe(chest,[[14*s,139,111*d],[75*s,161,100*d],[122*s,203,62*d]],
-        9,gold,enamel,9,regalia)
-      pipe(chest,[[0,75,85*d],[60*s,99,75*d],[98*s,133,62*d]],
-        7,gold,enamel,8,regalia)
-    }
-    trim(pelvis,[[-104,7,29,-9,s*151],[-63,44,84,0,s*135],
-      [-18,54,93,0,s*115],[10,43,84,0,s*107],[25,17,52,0,s*99]],crimson)
-    trim(pelvis,[[-90,24,52,-6,s*145],[-77,41,75,-4,s*139],[-68,44,80,-2,s*136]],gold)
+  // Short armored biker jacket over a high-neck flight suit. Offset hem,
+  // raised collar and cutaway lapels leave an asymmetric line of neon.
+  const panel=(o,rows,color=steel,kind=pearl,tag=regalia,warp=null)=>
+    shell(o,rows,color,kind,14,tag,warp)
+  const line=(o,path,r,color=gold,neon=false)=>
+    pipe(o,path,r,color,neon?flat:enamel,9,neon?gemstone:regalia)
+  const slant=(p,i,u)=>{p[1]+=u*18}
+  panel(chest,[[-13,78,58],[54,74,59],[103,73,66],[189,100,81],
+    [228,97,73],[255,60,52],[274,41,36],[336,40,35]],cloth,paint)
+  panel(chest,[[276,44,38],[283,48,40],[291,45,38]],gold,enamel)
+  panel(chest,[[73,87,70],[91,88,73],[148,101,85],[194,114,87],
+    [228,119,72],[245,96,65],[257,67,56]],steel,pearl,regalia,slant)
+  panel(chest,[[74,88,72],[81,92,77],[94,92,78],[99,89,74]],light,flat,gemstone,slant)
+  panel(chest,[[106,94,79],[110,95,79],[114,94,79]],gold,enamel,regalia,slant)
+  panel(chest,[[238,70,60],[252,78,61],[301,84,64],[304,77,62]],
+    steel,pearl,regalia,(p,i,u,v)=>{p[1]-=Math.max(0,v)*32})
+  panel(chest,[[289,84,65],[299,86,66],[303,82,63]],light,flat,gemstone,
+    (p,i,u,v)=>{p[1]-=Math.max(0,v)*32})
+  function lapel(points,color,kind){
+    const v=points.flat(),g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(v,3))
+    g.setIndex([0,1,2,0,2,3])
+    const flatSurface=g.toNonIndexed()
+    flatSurface.computeVertexNormals()
+    add(chest,flatSurface,color,kind,regalia)
   }
-  for(const {s,arm,fore,knee,boot} of limbs){
-    trim(arm,[[-20,83,85],[-9,87,86],[19,78,84],[51,53,61],[62,30,39]],gold)
-    trim(arm,[[2,86,87],[24,77,83],[46,63,68],[66,31,35],[68,14,15]],crimson)
-    trim(arm,[[33,75,80],[41,70,75],[43,66,72]],gold)
-    gem(arm,36*s,23,76,25,34,13,gold,enamel,regalia)
-    ruby(arm,36*s,23,83,15,22,10)
-    trim(fore,[[-73,64,65],[-60,66,68],[-55,65,67]],gold)
-    trim(fore,[[-52,66,68],[-29,64,66],[-24,61,63]],crimson)
-    trim(knee,[[-24,65,65],[-11,68,66],[-6,63,61]],gold)
-    gem(knee,0,0,53,41,32,11,crimson,enamel,regalia)
-    gem(knee,0,0,63,19,20,8,gold,enamel,regalia)
-    gem(knee,0,-48,83,22,32,11,gold,enamel,regalia)
-    ruby(knee,0,-48,90,13,21,7)
-    trim(boot,[[-45,79,98,25],[-36,78,96,25],[-33,74,93,25]],gold,14)
-    pipe(boot,[[-60,-12,71],[-38,-17,102],[0,-34,122],[38,-17,102],[60,-12,71]],
-      5,gold,enamel,16,regalia)
+  lapel([[-61,249,57],[-5,179,99],[62,260,55],[0,260,71]],ink,paint)
+  lapel([[-101,234,55],[-34,147,96],[-9,187,100],[-65,269,62]],steel,pearl)
+  lapel([[69,270,56],[-52,98,77],[85,206,77],[103,245,58]],steel,pearl)
+  line(chest,[[76,241,75],[46,209,95],[12,174,101],[-7,148,98]],5.5,light,true)
+  line(chest,[[82,263,59],[45,226,94],[-14,157,102],[-52,94,72]],5)
+  line(chest,[[-76,269,59],[-40,222,88],[-10,181,101]],4.5)
+  line(chest,[[0,222,78],[0,205,87],[0,189,96]],4,light,true)
+  star(chest,60,166,89,27,37,champagne,regalia,-.22)
+  star(chest,60,166,94,13,20,light,gemstone,-.22)
+  for(const s of [-1,1]){
+    line(chest,[[0,125,-92],[58*s,166,-81],[101*s,217,-47]],9,light,true)
+    line(chest,[[0,152,-94],[45*s,183,-86],[87*s,220,-68]],3.5,champagne)
+  }
+  star(chest,0,190,-101,33,45,champagne)
+  star(chest,0,190,-107,19,31,light,gemstone)
+  panel(pelvis,[[-48,100,60],[-21,109,68],[13,94,69],[58,81,61]],cloth,paint)
+  panel(pelvis,[[-16,109,69],[4,114,77],[37,98,74],[40,92,68]],steel,pearl,regalia,slant)
+  panel(pelvis,[[-10,113,76],[1,117,78],[5,112,76]],gold,enamel,regalia,slant)
+  box(pelvis,[-10,16,80],[59,38,12],5,gold,enamel,[0,0,.17],regalia)
+  box(pelvis,[-10,16,87],[44,23,7],3,cloth,paint,[0,0,.17],regalia)
+  box(pelvis,[-10,16,92],[30,9,4],2,light,flat,[0,0,.17],gemstone)
+  line(pelvis,[[10,19,81],[48,-18,90],[90,-29,70],[112,15,22]],4,champagne)
+  // Twin split coat tails on just one hip, cut away from the knee.
+  for(let i=0;i<2;i++){
+    const tab=(p,j,u)=>{p[1]+=u*(i?15:32)}
+    const z=-28-i*19,x=-137-i*13,bottom=i?-157:-223
+    panel(pelvis,[[bottom,4,4,z-27,x-20],[bottom+53,25,11,z-16,x],
+      [-52,30,13,z,x+21],[-1,25,12,z+22,-96]],steel,pearl,regalia,tab)
+    panel(pelvis,[[bottom+25,17,10,z-21,x-11],[bottom+49,27,13,z-17,x-2]],
+      light,flat,gemstone,tab)
+    line(pelvis,[[-110,3,z+21],[x-9,-71,z+10],[x-16,bottom+38,z-11]],3)
+  }
+
+  for(const {s,arm,fore,hip,knee,boot} of limbs){
+    const tape=(p,i,u)=>{p[1]-=u*s*14}
+    // One luminous shoulder, the other with a gilded star pin.
+    panel(arm,[[-112,29,29],[-76,35,36],[-36,38,38],[17,29,31]],cloth,paint)
+    panel(arm,[[-54,39,40],[-24,47,48],[4,48,47],[29,37,39],[40,18,26]],
+      steel,pearl,regalia,tape)
+    panel(arm,[[-57,43,43],[-51,46,46],[-34,48,49]],
+      s>0?light:velvet,s>0?flat:paint,s>0?gemstone:regalia,tape)
+    panel(arm,[[-39,48,49],[-33,49,50]],champagne,flat,regalia,tape)
+    if(s<0)star(arm,-8,6,47,18,23,champagne)
+    else line(arm,[[34,21,26],[39,2,24],[46,-28,22]],6,light,true)
+    ball(fore,[0,0,0],[31,32,31],cloth,paint)
+    panel(fore,[[-113,29,28],[-99,34,34],[-49,41,42],[-19,40,40],[0,28,31]],steel)
+    panel(fore,[[-112,32,32],[-107,36,36],[-91,37,37],[-89,33,33]],light,flat,gemstone)
+    panel(fore,[[-81,37,37],[-75,39,39]],gold,enamel)
+    line(fore,[[0,-89,35],[12*s,-52,43],[30*s,-26,29]],4,light,true)
+    ball(fore,[0,-139,6],[37,42,37],cloth,paint)
+    panel(fore,[[-146,39,37,7],[-119,40,40,7],[-112,27,28]],steel)
+    for(let i=-1.5;i<=1.5;i++)
+      ball(fore,[2*s,-157+2*i,8+i*18],[34-i*i*2,23,12],velvet,paint,8)
+    ball(fore,[-19*s,-136,40],[23,22,18],cloth,paint)
+    box(fore,[0,-131,44],[33,12,5],3,gold,enamel,null,regalia)
+
+    // Fitted leggings and tall, tapered combat boots.
+    panel(hip,[[-142,27,29],[-116,31,34],[-74,38,42],[-32,43,47],
+      [-13,41,45],[3,28,26]],cloth,paint)
+    panel(hip,[[-91,36,42],[-78,42,46],[-51,44,48]],steel,pearl,regalia,tape)
+    panel(hip,[[-84,42,45],[-78,43,47]],s>0?gold:light,
+      s>0?enamel:flat,s>0?regalia:gemstone,tape)
+    line(hip,[[39*s,-23,23],[38*s,-60,27],[30*s,-111,14]],3.5,light,true)
+    ball(knee,[0,0,0],[29,33,31],cloth,paint)
+    panel(knee,[[-129,28,30],[-102,27,30],[-49,36,39],[-17,34,38],[0,28,34]],
+      steel,pearl)
+    panel(knee,[[-18,35,39],[-12,38,41],[-6,37,39]],gold,enamel,regalia,tape)
+    panel(knee,[[-54,5,3,39],[-15,22,8,35],[12,20,9,31],[25,3,2,29]],steel)
+    line(knee,[[0,10,42],[0,-15,46],[0,-44,44]],4,light,true)
+    line(knee,[[0,-18,-40],[0,-54,-42],[0,-103,-32]],4,light,true)
+    panel(boot,[[-91,33,53,15],[-88,39,62,16],[-71,39,62,16],
+      [-67,36,60,15]],cloth,paint)
+    panel(boot,[[-72,38,61,16],[-60,38,59,15],[-47,35,52,10],
+      [-40,30,39,5],[-11,28,31],[14,29,30]],steel)
+    panel(boot,[[-76,39,62,16],[-68,40,63,16],[-64,37,61,15]],light,flat,gemstone)
+    panel(boot,[[-24,30,36,3],[-16,30,36,3]],gold,enamel,regalia,tape)
+    line(boot,[[-26,-44,38],[0,-56,73],[26,-44,38]],3.5,champagne)
+
+    // These inlays illuminate in the same five stages as EVO's shell.
+    panel(fore,[[-115,36,35],[-108,40,39],[-90,41,41],[-84,36,35]],light,conduit,1)
+    for(const z of [-7,41]){
+      panel(boot,[[-93,23,18,z],[-90,25,18,z]],light,conduit,1)
+      panel(boot,[[-94,14,9,z],[-92,16,11,z]],light,blade,1)
+    }
+    panel(boot,[[-79,40,62,16],[-72,42,65,16],[-62,39,62,16]],light,conduit,2)
+    panel(knee,[[-33,36,42],[-29,39,44],[-19,38,42]],light,conduit,2,tape)
+    panel(fore,[[-71,16,29,-5,28*s],[-46,25,31,-11,40*s],
+      [-12,19,23,-29,58*s],[33,1,1,-59,93*s]],light,blade,3)
+    panel(fore,[[-63,7,25,-7,44*s],[-27,8,20,-17,64*s],[33,1,1,-59,93*s]],light,conduit,3)
+    panel(arm,[[-53,46,49],[-47,50,52],[-32,50,51]],light,conduit,4,tape)
+    panel(fore,[[-114,18,20,-9,25*s],[-88,21,25,-15,39*s],[-36,1,1,-44,85*s]],light,blade,4)
+    panel(arm,[[-34,12,27,-10,39*s],[1,24,34,-17,49*s],[20,17,26,-35,67*s],
+      [65,1,1,-78,94*s]],light,blade,5)
+    panel(arm,[[-31,6,24,-22,61*s],[-9,9,25,-29,72*s],[65,1,1,-78,94*s]],light,conduit,5)
+    panel(fore,[[-150,39,37,6],[-145,43,41,6],[-128,44,42,6],[-123,39,38,6]],light,conduit,5)
   }
   return {head,hair,eyes,lids,mouth}
 }

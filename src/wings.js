@@ -3,73 +3,81 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const {sin,cos,PI,exp,min,max,hypot}=Math;
 
-// Each row describes the quill's control point and tip when folded, then
-// when spread. Long flight feathers, middle coverts and the small mantle
-// overlap on both faces so the same wing works seen from front or behind.
-const plumes=[
- [[.50,1.73,1.04,1.91, .72,1.80,1.82,1.66,.128],
-  [.65,1.56,1.135,1.68, .93,1.70,1.86,1.43,.132],
-  [.74,1.46,1.114,1.49, 1.01,1.61,1.77,1.265,.095],
-  [.81,1.31,1.16,1.235, 1.09,1.48,1.796,1.01,.145],
-  [.84,1.16,1.076,1.025, 1.05,1.36,1.655,.85,.124],
-  [.82,1.08,1.041,.764, .98,1.22,1.43,.635,.148],
-  [.77,.98,.88,.638, .91,1.05,1.164,.591,.119],
-  [.63,.89,.74,.402, .76,.96,.924,.44,.124],
-  [.50,.84,.554,.48, .55,.82,.647,.47,.086]],
- [[.438,1.53,.798,1.615, .611,1.73,1.265,1.565,.099],
-  [.67,1.48,.925,1.455, .804,1.64,1.373,1.354,.114],
-  [.703,1.316,.868,1.245, .878,1.43,1.195,1.16,.092],
-  [.692,1.231,.93,1.06, .89,1.303,1.243,.973,.116],
-  [.66,1.108,.828,.867, .83,1.18,1.042,.799,.103],
-  [.59,.988,.671,.719, .708,1.02,.85,.709,.094],
-  [.451,.91,.56,.618, .551,.92,.642,.594,.071]],
- [[.353,1.388,.664,1.475, .438,1.57,.948,1.51,.089],
-  [.492,1.321,.685,1.306, .63,1.449,.891,1.29,.088],
-  [.523,1.26,.749,1.18, .695,1.30,.968,1.128,.093],
-  [.535,1.156,.64,1.016, .599,1.228,.83,.982,.088],
-  [.473,1.045,.596,.852, .503,1.123,.696,.853,.091]]
+// The leading prism arches up into a high scimitar, then shorter blades
+// separate below it. Each cut is a pair of (x, y, half-width) sections
+// for the resting and flight poses. Leave sky visible between the tips.
+const blades=[
+ [[.22,1.24,.035, .22,1.24,.035],
+  [.49,1.534,.112, .6,1.584,.129],
+  [.813,1.781,.11, 1.22,1.754,.126],
+  [.964,1.897,.077, 1.58,1.813,.074],
+  [1.079,2.113,0, 1.874,1.96,0]],
+ [[.22,1.224,.04, .22,1.224,.04],
+  [.553,1.415,.102, .654,1.467,.126],
+  [.821,1.523,.088, 1.28,1.483,.106],
+  [1.031,1.581,.065, 1.579,1.493,.056],
+  [1.185,1.716,0, 1.849,1.535,0]],
+ [[.224,1.224,.054, .224,1.224,.054],
+  [.547,1.313,.093, .72,1.351,.102],
+  [.827,1.313,.094, 1.156,1.265,.111],
+  [.968,1.294,.074, 1.347,1.216,.075],
+  [1.133,1.308,0, 1.697,1.137,0]],
+ [[.22,1.25,.04, .22,1.25,.04],
+  [.538,1.199,.086, .641,1.218,.089],
+  [.768,1.093,.091, .98,1.066,.106],
+  [.892,1.038,.062, 1.14,.964,.064],
+  [1.042,.848,0, 1.409,.737,0]],
+ [[.216,1.252,.038, .216,1.252,.038],
+  [.439,1.101,.085, .531,1.115,.094],
+  [.64,.918,.085, .751,.894,.095],
+  [.718,.787,.048, .853,.717,.054],
+  [.799,.531,0, .987,.472,0]],
+ // Violet pauldrons overlap the roots, with a constellation along the top.
+ [[.198,1.2,.03, .198,1.2,.03],
+  [.36,1.349,.122, .436,1.41,.116],
+  [.557,1.5,.112, .72,1.533,.116],
+  [.661,1.566,.072, .871,1.566,.079],
+  [.814,1.689,0, 1.091,1.603,0]],
+ [[.214,1.18,.03, .214,1.18,.03],
+  [.375,1.244,.091, .422,1.295,.096],
+  [.535,1.324,.078, .673,1.383,.085],
+  [.67,1.363,.043, .78,1.398,.054],
+  [.843,1.432,0, 1.013,1.408,0]],
+ [[.23,1.189,.026, .23,1.189,.026],
+  [.383,1.183,.068, .445,1.222,.085],
+  [.549,1.177,.077, .61,1.229,.086],
+  [.645,1.156,.043, .732,1.206,.048],
+  [.791,1.122,0, .913,1.155,0]]
 ];
 
 function feathers(uniforms){
  const folded=[],soaring=[],vane=[],index=[];
- const across=[-1,-.89,-.5,0,.48,.87,1];
- const flight=[0,.105,.24,.39,.52,.63,.68,.71,.76,.804,.827,.87,.925,.973,1];
- const covert=[0,.116,.25,.4,.55,.69,.78,.86,.924,.973,1];
- // Give the barbs a slight sweep towards the point and arch them over
- // the shaft. The change in depth at each overlapping layer is physical.
- function vertex(dst,f,k,start,u,v,layer,side,face,seed){
-  const [x,y]=start,cx=f[k],cy=f[k+1],tx=f[k+2],ty=f[k+3];
-  const w=1-v,dx=w*(cx-x)+v*(tx-cx),dy=w*(cy-y)+v*(ty-cy);
-  // Broad round coverts and asymmetrical knife-like flight feathers.
-  const fullness=sin(PI*v**(.926+.155*layer+.09*seed));
-  const width=f[8]*(k?1.13:1)*fullness**(.74-.117*layer)*(1-.105*u);
-  const d=u*width/hypot(dx,dy);
-  const a=w*w*x+2*v*w*cx+v*v*tx-d*dy;
-  const lift=f[3]>1.4 ? .092 : .028*seed;
-  const curl=lift*sin(2*PI*v)*v*(k ? .62 : 1)*(1-.24*layer);
-  const b=w*w*y+2*v*w*cy+v*v*ty+d*dx+curl;
-  const arch=(.027+.024*layer+.006*seed)*Math.sqrt(max(0,1-u*u))*sin(PI*v)**.36;
-  dst.push(side*a,b,-.144-.047*a*a-.029*(b-1)+face*arch)
+ const across=[-1,-.81,-.22,.07,.83,1];
+ const along=[0,.31,.594,.782,1];
+ // The same bevel and spine are visible from both camera directions.
+ // Keep the convex crowns clear of the scabbard, even on the rear face.
+ function vertex(dst,row,j,k,u,side,face,guard){
+  const p=row[j],a=row[max(0,j-1)],b=row[min(row.length-1,j+1)];
+  const dx=b[k]-a[k],dy=b[k+1]-a[k+1];
+  const d=p[k+2]*u/hypot(dx,dy);
+  const x=p[k]-d*dy,y=p[k+1]+d*dx;
+  const bevel=1-Math.abs(u);
+  const shell=guard ? min(.066,p[k+2]*1.18)*min(1,bevel*5.6) : 0;
+  const h=shell+bevel*p[k+2]*.426;
+  dst.push(side*x,y,-.148-.054*x*x-.022*(y-1)+face*h)
  }
- for(const side of [-1,1])for(const [layer,row] of plumes.entries()){
-  for(const [i,f] of row.entries()){
-   const seed=(.61*i+.27*layer)%1;
-   const along=layer?covert:flight;
-   const start=[.211+.041*(2-layer)+.053*seed,1.12-.022*i-.042*seed];
-   for(const face of [-1,1]){
-    const offset=folded.length/3;
-    for(const [j,v] of along.entries())for(const [l,s] of across.entries()){
-     // Little splits on the trailing edge break up the outer silhouette.
-     const split=!layer&&s<0&&((j===7&&i%3!==2)||(j===10&&i%3!==0));
-     const u=split?s*(.64+.17*seed):s;
-     vertex(folded,f,0,start,u,v,layer,side,face,seed);
-     vertex(soaring,f,4,start,u,v,layer,side,face,seed);
-     vane.push(s,v,layer,seed+(i===0?2:0));
-     if(j&&l){
-      const b=offset+j*across.length+l,a=b-across.length;
-      if(side===face)index.push(a-1,b,a,b,a-1,b-1);
-      else index.push(a-1,a,b,b,b-1,a-1)
-     }
+ for(const side of [-1,1])for(const [i,row] of blades.entries()){
+  const guard=i>=5;
+  for(const face of [-1,1]){
+   const base=folded.length/3;
+   for(const [j,v] of along.entries())for(const [l,u] of across.entries()){
+    vertex(folded,row,j,0,u,side,face,guard);
+    vertex(soaring,row,j,3,u,side,face,guard);
+    vane.push(u,v,i);
+    if(j&&l){
+     const b=base+j*across.length+l,a=b-across.length;
+     if(side===face)index.push(a-1,b,a,b,a-1,b-1);
+     else index.push(a-1,a,b,b,b-1,a-1)
     }
    }
   }
@@ -77,68 +85,76 @@ function feathers(uniforms){
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(folded,3));
  geo.setAttribute('soaring',new T.Float32BufferAttribute(soaring,3));
- geo.setAttribute('vane',new T.Float32BufferAttribute(vane,4));
+ geo.setAttribute('vane',new T.Float32BufferAttribute(vane,3));
  geo.setIndex(index);
- geo.computeVertexNormals();
- geo.boundingSphere=new T.Sphere(new T.Vector3(0,1,0),2.25);
+ geo.boundingSphere=new T.Sphere(new T.Vector3(0,1.24,0),2.35);
  const material=new T.ShaderMaterial({
   uniforms,
   vertexShader:`
    attribute vec3 soaring;
-   attribute vec4 vane;
+   attribute vec3 vane;
    uniform vec4 pose;
-   varying vec4 feather;
-   varying float pearl;
+   varying vec3 cut;
    void main(){
     vec3 p=mix(position,soaring,pose.x);
     float span=max(0.,abs(p.x)-.21);
     float beat=pose.y+pose.z*sign(p.x);
-    float flex=sin(pose.w-2.35*span+vane.z*.41+.53*fract(vane.w));
+    float flex=sin(pose.w-2.35*span+.42*vane.z);
     float tip=span*span*vane.y;
-    p.y+=beat*span+.029*tip*flex;
-    p.z+=span*(.035*flex-.071*pose.x)+.015*tip*cos(pose.w*1.7+vane.w);
-    feather=vane;
-    vec3 N=normalMatrix*normal;
-    pearl=dot(N,vec3(.63,.8,.32))+.27*p.y+.145*span;
+    p.y+=beat*span+.031*tip*flex;
+    p.z+=span*(.031*flex-.064*pose.x)+.018*tip*cos(pose.w*1.7+vane.z);
+    cut=vane;
     gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    }`,
   fragmentShader:`
-   varying vec4 feather;
-   varying float pearl;
+   varying vec3 cut;
    uniform float time;
+   float star(vec2 p){
+    vec2 d=abs(p);
+    return 1.-smoothstep(.75,1.12,d.x+d.y+3.*d.x*d.y);
+   }
    void main(){
-    float u=feather.x,v=feather.y,layer=feather.z;
-    float seed=fract(feather.w),crest=step(1.,feather.w);
-    float edge=abs(u),dist=v-(.175+.045*layer)*edge*(1.-.34*edge);
-    float aa=clamp(fwidth(v),.002,.05),blur=clamp(fwidth(u),.012,.4);
-    float shine=pow(.5+.5*cos(9.*dist+layer*1.6+.93*seed-time*1.42),8.);
-    // Tilt the cool opal reflection across each arched vane. A warm,
-    // deeper violet pocket near the shaft separates successive tiers.
-    float light=smoothstep(.39,.966,v+.083*layer+.042*seed);
-    float shadow=1.-smoothstep(-.88,.43,u);
-    float gleam=.5+.5*sin(pearl*6.9+seed*4.+dist*3.-time*.53);
-    vec3 plum=mix(vec3(.552,.525,.741),vec3(.81,.603,.73),gleam);
-    vec3 cream=mix(vec3(.833,.958,1.),vec3(1.,.944,.881),gleam);
-    vec3 white=mix(plum,cream,.1+.90*light);
-    white-=vec3(.136,.15,.108)*shadow+vec3(.195,.17,.1)*edge*edge;
-    white+=vec3(.103,.108,.097)*smoothstep(-.09,.38,u);
-    white+=vec3(.088,.054,.089)*shine;
-    float ridge=1.-smoothstep(.036,.102+blur,edge);
-    white+=.047*ridge;
-    // Sweep fine pairs of barbs away from a lacquered central rib.
-    float freq=136.-25.*layer+seed*12.;
-    float grain=sin(freq*dist)+.57*sin(1.57*freq*dist+.4);
-    white+=.031*grain*(1.-smoothstep(.009,.031,fwidth(dist)));
-    vec3 gold=mix(vec3(.7,.292,.062),vec3(1.,.85,.42),.62+.31*u);
-    gold+=vec3(.32,.42,.54)*shine;
-    float vein=ridge*(1.-smoothstep(.49,.925+.07*seed,v));
-    float curl=abs(v+.19*u*u+.061*u-(.815+.065*seed));
-    float scroll=1.-smoothstep(.009,.023+aa,curl);
-    float lip=smoothstep(.65,.91,u)*smoothstep(.13,.57,v);
-    float gild=max(crest*lip,vein*(.39+.21*seed+.2*layer));
-    if(layer>1.5||crest>.5)gild=max(gild,scroll*(.94-.25*seed));
-    vec3 c=mix(white,gold,gild);
-    c=mix(c,vec3(.263,.225,.418),.76*smoothstep(.845,1.,edge));
+    float u=cut.x,v=cut.y,id=cut.z;
+    float e=abs(u),aa=clamp(.45*fwidth(u),.013,.21);
+    float apex=v+.135*u;
+    float glint=pow(.5+.5*cos(8.8*apex+1.014*id-1.83*time),10.);
+    vec3 ink=vec3(.144,.061,.359),ice=vec3(.932,.997,1.);
+    vec3 violet=vec3(.42,.212,.929),rose=vec3(1.,.133,.564);
+    vec3 gold=mix(vec3(.966,.515,.104),vec3(1.,.912,.531),.56+.43*u)+.28*glint;
+    // Long icy tables, shorter blue and lilac facets. Stagger the cuts
+    // between blades, leaving a bright bevel on the upper cutting edge.
+    float bright=smoothstep(.256,.854,v+.032*id);
+    float split=step(.536+.042*sin(id*2.),v-.23*u);
+    vec3 c=mix(violet,vec3(.554,.407,.985),bright);
+    c=mix(c,mix(vec3(.546,.69,1.),ice,bright),step(-.16,u));
+    c=mix(c,ice,.27*split);
+    c-=vec3(.099,.147,0.)*step(.656,apex)*step(u,-.27);
+    c+=.145*(1.-smoothstep(.009,.018+fwidth(apex)*.4,abs(apex-.48)));
+    c=mix(c,vec3(1.),.92*smoothstep(.61,.72,u));
+    c+=.15*(1.-smoothstep(.017,.045+aa,abs(u-.032)));
+    c=mix(c,violet,.76*smoothstep(.49,.79,-u));
+    c+=glint*vec3(.17,.167,.24);
+    float rail=1.-smoothstep(.057,.089+aa,abs(u+.65));
+    c=mix(c,mix(rose,vec3(1.,.754,.957),.71*v),rail*bright);
+    if(id<.5)c=mix(c,gold,smoothstep(.65,.76,u));
+    if(id>4.5){
+     c=mix(ink,violet,.15+.66*split+.2*glint);
+     c+=step(.02,u)*vec3(.21,.149,.376);
+     c=mix(c,rose,smoothstep(.28,.36,-u));
+     c=mix(c,ice,.78*smoothstep(.63,.786,-u));
+     if(id<5.5){
+      // A thin gold constellation embossed in the leading shoulder blade.
+      c=mix(c,gold,smoothstep(.46,.617,u));
+      vec2 p=vec2((v-.58)*6.,u);
+      float points=max(star(p*1.9),star((p-vec2(1.05,0.))*3.6));
+      float shaft=(1.-smoothstep(.033,.061+aa,e))*step(v,.84);
+      c=mix(c,gold,max(shaft,points));
+     }else{
+      c=mix(c,ice,smoothstep(.46,.53,u));
+      c=mix(c,gold,(1.-smoothstep(.041,.076+aa,e))*.97);
+     }
+    }
+    c=mix(c,ink,smoothstep(.845-aa,.945+aa,e));
     gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(2.2)),1.);
     #include <colorspace_fragment>
    }`
@@ -154,21 +170,28 @@ function crown(uniforms){
   g.setAttribute('finish',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(kind),1));
   shapes.push(g)
  }
- add(new T.TorusGeometry(.35,.026,12,76).rotateX(PI/2));
- add(new T.TorusGeometry(.298,.007,5,56).rotateX(PI/2),1);
+ // A twelve-sided diadem with a four-pointed beacon on either face.
+ // Its silhouette stays readable from the title screen and chase camera.
+ add(new T.TorusGeometry(.351,.019,6,12).rotateX(PI/2));
  for(const d of [-1,1]){
-  // The diamond setting echoes the crest on Scarlett's brow. Four cuts
-  // on each side give the ruby a distinct table and a darker bevel.
-  const jewel=new T.LatheGeometry([[0,0],[1,.31],[1,.52],[.53,.91],[0,1]]
-   .map(([x,y])=>new T.Vector2(x,y)),4).toNonIndexed();
-  jewel.computeVertexNormals();
-  jewel.rotateX(d*PI/2);
-  add(jewel.clone().scale(.065,.087,.044).translate(0,0,d*.337));
-  add(jewel.scale(.043,.062,.041).translate(0,0,d*.357),2);
-  add(new T.OctahedronGeometry().scale(.036,.047,.033).translate(d*.35,0,0),1);
-  for(const s of [-1,1]){
-   add(new T.OctahedronGeometry().scale(.039,.017,.018).rotateY(.38*s*d).translate(s*.098,0,d*.337),1)
+  const rays=[],point=a=>{
+   const r=a%2 ? .036 : .096;
+   return [r*cos(a*PI/4),1.12*r*sin(a*PI/4),0]
+  };
+  for(let i=0;i<8;i++){
+   const a=point(i),b=point(i+1);
+   rays.push(0,0,.034,...a,...b,0,0,-.015,...b,...a)
   }
+  const star=new T.BufferGeometry();
+  star.setAttribute('position',new T.Float32BufferAttribute(rays,3));
+  star.computeVertexNormals();
+  star.rotateY(d<0?PI:0);
+  add(star.translate(0,0,d*.366));
+  add(new T.OctahedronGeometry().scale(.024,.039,.016).translate(0,0,d*.395),2);
+  for(const s of [-1,1]){
+   add(new T.OctahedronGeometry().scale(.027,.036,.024).translate(s*.127,0,d*.32),1)
+  }
+  add(new T.OctahedronGeometry().scale(.053,.03,.034).translate(d*.35,0,0),1)
  }
  const geo=mergeGeometries(shapes);
  shapes.forEach(g=>g.dispose());
@@ -194,20 +217,20 @@ function crown(uniforms){
     float shine=pow(.5+.5*cos(6.*N.y+1.4*N.x-1.2),3.);
     vec3 c=mix(vec3(.73,.22,.035),vec3(1.,.904,.39),.46+.53*N.y);
     c+=vec3(.28,.35,.54)*(shine+glint);
-    float chasing=pow(.5+.5*cos(a*24.),8.)*(1.-smoothstep(.003,.011,abs(local.y)));
-    c+=vec3(.11,.18,.3)*chasing;
+    float chasing=1.-smoothstep(.001,.004,abs(local.y));
+    c+=vec3(.29,.41,.4)*chasing;
     if(kind>.5)c=vec3(1.,.892,.54)+.39*glint;
     if(kind>1.5){
      float facet=.36+.51*N.y+.22*N.x;
-     c=mix(vec3(.66,.013,.16),vec3(1.,.33,.45),facet)+vec3(.33,.17,.22)*glint;
+     c=mix(vec3(.718,.023,.32),vec3(1.,.26,.617),facet)+vec3(.33,.17,.22)*glint;
      c+=vec3(.51,.57,.5)*pow(max(0.,N.y*.59+N.z*.81),16.);
     }
-    gl_FragColor=vec4(pow(c,vec3(2.2)),1.);
+    gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(2.2)),1.);
     #include <colorspace_fragment>
    }`
  }));
  // Batch the two occasional reflected star glints into the glow pass.
- const veil=[new T.TorusGeometry(.35,.077,10,56).rotateX(PI/2),
+ const veil=[new T.TorusGeometry(.351,.067,8,12).rotateX(PI/2),
   new T.PlaneGeometry(),new T.PlaneGeometry()];
  for(const [i,g] of veil.entries()){
   g.setAttribute('spark',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(i),1))
@@ -273,10 +296,10 @@ export function createWings(hero){
   // of a sword stroke. Leave space for the scabbard behind the feathers.
   hero.chest.getWorldPosition(anchor);
   hero.root.worldToLocal(anchor);
-  root.position.set(anchor.x,anchor.y-.705,anchor.z);
+  root.position.set(anchor.x,anchor.y-.88,anchor.z);
   wings.rotation.y=.24*Math.tanh(hero.chest.rotation.y*4.);
-  halo.position.set(0,2.41+.018*sin(t*2.12)*m,.015);
-  halo.rotation.set(.166+.026*sin(1.63*t)*m,0,.028*cos(t*1.6)*m-bank*.16);
+  halo.position.set(0,2.398+.018*sin(t*2.12)*m,.015);
+  halo.rotation.set(.18+.026*sin(1.63*t)*m,0,.028*cos(t*1.6)*m-bank*.16);
  }
  update(0);
  return {root,update}

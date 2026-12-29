@@ -147,5 +147,18 @@ export function createSword(scene,hero){
   pov.scale.setScalar(.55);
   return push
  }
- return {equip,closeUp,blade}
+ // On the title card the blade is already drawn. Tilt it toward the
+ // camera while keeping its flat visible and the hilt in the glove.
+ function present(t,tuned){
+  pov.visible=arc.visible=false;
+  grip.copy(wrist);hand.localToWorld(grip);hero.root.worldToLocal(grip);
+  mount.position.copy(grip);
+  dir.set(-.465,-.66,.55).normalize();
+  side.crossVectors(dir,out).normalize();face.crossVectors(side,dir);
+  hero.root.getWorldQuaternion(inv).invert();
+  mount.quaternion.setFromRotationMatrix(basis.makeBasis(side,dir,face)).premultiply(inv);
+  mount.scale.setScalar(.91);
+  blade.userData.update(t,.32,tuned)
+ }
+ return {equip,closeUp,blade,present}
 }

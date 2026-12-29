@@ -1,7 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWorld,dist,flightTarget} from '../src/world.js';
-import {frequency,notes} from '../src/tones.js';
+import {frequency,notes,pitchClass} from '../src/tones.js';
+import {emblems,orbit} from '../src/sigils.js';
+
+test('each note has a distinct symbol and a reverse chart that closes the circle at B',()=>{
+ assert.equal(emblems.length,notes.length);
+ const charts=notes.map((_,i)=>orbit(i));
+ assert.equal(new Set([...emblems,...charts]).size,notes.length*2);
+ for(const [i,chart] of charts.entries()){
+  assert.doesNotMatch(chart,/NaN|undefined|Infinity/);
+  assert.equal(pitchClass(i+1),(pitchClass(i)+7)%12);
+  assert.equal(pitchClass(i),Math.round(69+12*Math.log2(frequency(i)/440))%12)
+ }
+ assert.equal(orbit(notes.length),orbit(0))
+});
 
 test('the twelve labels and pitches walk clockwise in fifths within C4–B4',()=>{
  assert.deepEqual(notes,['F♯','D♭','A♭','E♭','B♭','F','C','G','D','A','E','B']);

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {createHero} from './hero.js';
-import {createFitting} from './fitting.js';
+import {createFitting,surface} from './fitting.js';
 import {createWings} from './wings.js';
 import {createCharlie} from './charlie.js';
 import {createFollower} from './follow.js';
@@ -412,9 +412,20 @@ export function createRenderer(canvas,state,campaign){
   gallery.background=new T.Color(0x061633);
   model.rotation.set(0,reverse?PI:0,-PI/2,'ZYX');model.position.x=-.74;
   gallery.add(model);
-  renderer.setRenderTarget(null);renderer.render(gallery,camera);
-  canvas.getContext('2d').drawImage(renderer.domElement,0,0,canvas.width,canvas.height);
-  draw(0)
+  // Give each engraving enough pixels even if gameplay has lowered
+  // resolution to maintain speed. Keep the paused frame untouched.
+  const image=surface(canvas),previous=renderer.getRenderTarget();
+  const frame=new T.WebGLRenderTarget(image.w,image.h,{
+   colorSpace:T.SRGBColorSpace,samples:min(4,renderer.capabilities.maxSamples)
+  });
+  try{
+   renderer.setRenderTarget(frame);renderer.render(gallery,camera);
+   renderer.readRenderTargetPixels(frame,0,0,image.w,image.h,image.pixels);
+   image.present()
+  }finally{
+   renderer.setRenderTarget(previous);frame.dispose();
+   sword.blade.userData.update(elapsed,0,campaign.earned)
+  }
  }
  // A small, short-lived pitch label also gives feedback with sound off.
  function showPitch(alien,label){

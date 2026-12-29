@@ -30,9 +30,9 @@ export const palettes={
 };
 const angel={
  ...palettes,
- armor:[['Ivory pearl',null,'linear-gradient(145deg,#fff,#fff2dc 41%,#ffc45b 56%,#fff8df 69%,#c4a1a2)'],...paint],
- hair:[['Wild rose',null,'linear-gradient(150deg,#ff9863,#e61941 48%,#630832)'],...palettes.hair.slice(1)],
- glow:[['Rose',null,'#ff4162'],...palettes.glow.slice(1)],
+ armor:[['Midnight violet',null,'linear-gradient(145deg,#7144a2,#211738 41%,#ffbf59 45%,#170f30 54%,#574682)'],...paint],
+ hair:[['Cherry blaze',null,'linear-gradient(150deg,#ff4657,#d90c35 48%,#dc16ac 76%,#672ae0)'],...palettes.hair.slice(1)],
+ glow:[['Neon rose',null,'#ff217b'],...palettes.glow.slice(1)],
  glasses:[['No glasses',null,'#132c52'],['Midnight',0x121326],...paint.slice(0,9)]
 };
 export const colorsFor=hero=>hero==='scarlett'?angel:palettes;

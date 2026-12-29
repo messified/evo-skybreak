@@ -10,6 +10,7 @@ import {startStick,steer} from './thumb.js';
 import {startSwipe,trackSwipe} from './swipe.js';
 import {createRescue} from './rescue.js';
 import {createTuner} from './tuning.js';
+import {emblems,orbit} from './sigils.js';
 import {createStudio} from './studio.js';
 import {notes,frequency} from './tones.js';
 const $=id=>document.getElementById(id);
@@ -459,7 +460,7 @@ function modal(tag,title,detail,label,action,restart=false){
 }
 const controls=()=>'<p>Move with the <b data-move>'+movementLabel()+'</b>. '+(touch()?'Tap the <b>arrows</b> to jump or boost. Hold <b>⚡</b> to fire. Swipe from <b>⚡</b> to swing your sword.':'Press <b>Space</b> to jump or boost. Hold <b>F</b> to fire. Drag or press <b>E</b> to swing your sword.')+'</p>';
 const battle=()=>'<p>Each alien plays a note. Beat <b>5</b> to charge your armor. '+(touch()?'Tap <b>Super Blast</b>':'Press <b>Q</b> for <b>Super Blast</b>')+' when you’re ready.</p>';
-const mission='<p>Collect <b>8 gold rings</b> for takeoff. Fly through <b>6 blue rings</b> and tune the note at the final gold ring. Each level lights another part of the sword.</p>';
+const mission='<p>Collect <b>8 gold rings</b> for takeoff. Fly through <b>6 blue rings</b> and tune the note at the final gold ring. Each note lights a symbol on the sword.</p>';
 const showTuner=createTuner($('tuner'),{
  sound:cents=>playPitch(state.tuning-1,cents),
  complete(){
@@ -528,13 +529,34 @@ function pause(reopen=false,welcome=reopen){
 }
 function resume(){setMode('play');expand();last=performance.now();if(state.tuning)beginTuning()}
 function swordMarkup(){
- return '<div class="swordShow"><canvas id="bladeView" width="1120" height="405" aria-label="Engraved sword, '+campaign.earned+' of 12 sections lit"></canvas></div>'+
-  '<div class="cells" aria-hidden="true">'+notes.map((n,i)=>'<span class="'+(i<campaign.earned?'on':'')+'">'+n+'</span>').join('')+'</div>'
+ const keys=notes.map((n,i)=>'<button type="button" class="'+(i<campaign.earned?'on':'')+'" aria-label="Play '+n+'">'+n+'</button>').join('');
+ return '<div class="swordShow"><canvas id="bladeView" width="1120" height="405" aria-label="Sword with '+campaign.earned+' of 12 symbols lit"></canvas></div>'+
+  '<div class="cells">'+keys+'</div>'
+}
+// Previewing a symbol never changes the sword's permanent lights.
+function listenToSword(reverse=false){
+ const frame=$('bladeView').parentElement;
+ frame.querySelector('.echo')?.remove();
+ const echo=document.createElement('div');
+ echo.className='echo';echo.setAttribute('aria-hidden','true');echo.hidden=true;
+ frame.append(echo);
+ $('details').querySelectorAll('.cells button').forEach((button,i)=>{
+  button.onclick=()=>{
+   playPitch(i);
+   echo.style.left=(33.26+4.185*(i+.5))+'%';
+   echo.innerHTML='<svg viewBox="-54 -54 108 108" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="'+(reverse?orbit(i):emblems[i])+'"/></svg>';
+   echo.hidden=false;
+   const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+   if(!still)echo.animate([{opacity:0,transform:'translate(-50%,22%) scale(.68)'},{opacity:1,transform:'translate(-50%,0) scale(1)'}],{duration:150});
+   clearTimeout(echo.timer);
+   echo.timer=setTimeout(()=>echo.hidden=true,1350)
+  }
+ })
 }
 function displayAward(){
  $('dialog').classList.add('award');
  const canvas=$('bladeView');
- display.inspect(canvas,false);
+ display.inspect(canvas,false);listenToSword();
  if(!justEarned||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const before=canvas.cloneNode(false);
  before.removeAttribute('id');before.setAttribute('aria-hidden','true');
@@ -544,7 +566,7 @@ function displayAward(){
  // come directly from the same physical weapon worn by the hero.
  const pos=33.26+4.185*(campaign.earned-1);
  canvas.animate([{clipPath:'inset(0 '+(100-pos)+'% 0 0)'},{clipPath:'inset(0 '+(95-pos)+'% 0 0)',offset:.74},{clipPath:'inset(0 0% 0 0)'}],{duration:840,delay:180,fill:'backwards'});
- const chip=$('details').querySelectorAll('.cells span')[state.stage];
+ const chip=$('details').querySelectorAll('.cells button')[state.stage];
  chip.animate([{background:'#183155',color:'#acbcdc'},{transform:'scale(1.28)',background:'#fff9bc',offset:.64},{transform:'scale(1)'}],{duration:720,delay:195,fill:'backwards'})
 }
 function results(){
@@ -565,7 +587,7 @@ function results(){
  const earned=campaign.earned,action=final?'Play again':'Next level';
  const next=final?'The sword is fully lit.':'Next up · '+stageLabel(state.stage+1);
  const title=final?'Universe unlocked!':noteName()+' tuned!';
- const line='<p class="litCount"><b>'+earned+'/12</b> sections lit · '+(record?'New best · ':'')+seconds+'s</p>';
+ const line='<p class="litCount"><b>'+earned+'/12</b> symbols lit · '+(record?'New best · ':'')+seconds+'s</p>';
  modal(chapter(),title,swordMarkup()+line+stats+'<p class="upNext">'+next+'</p>',action,()=>play(final?0:state.stage+1));
  displayAward()
 }
@@ -577,8 +599,9 @@ function viewArtifact(key,fromHome=false){
  const goBack=()=>{if(paused)pause(true,recovered);else if(fromHome)home();else $('help').onclick()};
  let reverse=false;
  function showFace(){
-  $('kicker').textContent='Inscription '+(reverse?'II':'I')+' / II';
-  display.inspect($('bladeView'),reverse)
+  $('kicker').textContent=reverse?'Circle of fifths':'Twelve symbols';
+  $('swordClue').textContent=reverse?'The stars mark notes a fifth apart.':'Tap a note to hear it and see its symbol.';
+  display.inspect($('bladeView'),reverse);listenToSword(reverse)
  }
  if(key){
   const buttons=notes.map((n,i)=>'<button aria-label="'+stageLabel(i)+'" class="pitchKey '+(i<campaign.earned?'lit':campaign.playable(i)?'available':'locked')+'" style="--a:'+(i*30+180)+'deg">'+n+'</button>').join('');
@@ -589,7 +612,7 @@ function viewArtifact(key,fromHome=false){
    $('circle').querySelector('small').textContent=notes[i]+' '+modes[i];
    $('circle').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
    $('selectedLevel').textContent=stages[i].name;
-   $('gateInfo').textContent=!campaign.playable(i)?'Tune '+notes[i-1]+' to unlock':i<campaign.earned?'Tuned · '+campaign.earned+'/12 lit':'Tune '+notes[i]+' to light the next engraving';
+   $('gateInfo').textContent=!campaign.playable(i)?'Tune '+notes[i-1]+' to unlock':i<campaign.earned?'Tuned · '+campaign.earned+'/12 lit':'Tune '+notes[i]+' to light the next symbol';
    $('proceed').disabled=!campaign.playable(i);
    $('proceed').textContent=!campaign.playable(i)?'Locked':paused&&state.stage===i?'Resume':i<campaign.earned?'Replay':'Play'
   };
@@ -599,7 +622,7 @@ function viewArtifact(key,fromHome=false){
   });
   $('circle').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{playPitch(i);choose(i)});
   choose(selected)
- }else modal('',heroName()+'’s sword',swordMarkup()+'<p><b>'+campaign.earned+'/12</b> sections lit. '+(campaign.earned===12?'Both inscriptions are glowing.':'Tune '+notes[campaign.earned]+' to light the next one.')+'</p>','Turn over',()=>{reverse=!reverse;showFace()});
+ }else modal('',heroName()+'’s sword',swordMarkup()+'<p id="swordClue"></p><p><b>'+campaign.earned+'/12</b> symbols lit'+(campaign.earned===12?'':' · Tune '+notes[campaign.earned]+' next')+'</p>','Turn over',()=>{reverse=!reverse;showFace()});
  $('keyInfo').hidden=$('inspect').hidden=$('lefty').hidden=true;
  $('dialog').classList.add('artifact');
  $('back').onclick=goBack;
@@ -646,7 +669,7 @@ try{
  const initial=campaign.playable(saved)?saved:campaign.next;
  if(initial){setLevel(initial);world.reset(initial);radar=createRadar()}
  display=createRenderer($('view'),state,campaign);
- studioFrame=createStudio(display,setMode);
+ studioFrame=createStudio(display,setMode,campaign);
  if(rescue.restore(state)){
   display.reset(true);hud();pause(true)
  }
