@@ -2,8 +2,10 @@ import {createWorld,clamp,flightTarget} from './world.js';
 import {createRenderer} from './render.js';
 import {launchCost,jumpCost} from './layout.js';
 import {createRadar} from './radar.js';
+import {startStick,steer} from './thumb.js';
+import {createRescue} from './rescue.js';
 const $=id=>document.getElementById(id);
-const {sin,cos,min,max,hypot,PI}=Math;
+const {sin,min,max,PI}=Math;
 let mode='home',display,finish=0,tipTime=0,last=0,armorTip=0;
 const island='Level 1 · Spark Island',relay='Level 2 · Sky Relay';
 const world=createWorld((kind,origin)=>{
@@ -18,9 +20,10 @@ const world=createWorld((kind,origin)=>{
  if(kind==='hurt'&&!state.player.jetpack&&!state.jetpack.active)hint('Hold '+(touch()?'⚡':'F')+' to blast aliens!',1.65);
  if(kind==='charged')hint(touch()?'Tap Super Blast when you’re ready!':'Press Q to unleash Super Blast!',2.45,'Armor charged');
  if(kind==='super')hint('Super Blast!',.86);
- if(kind==='won'||kind==='lost'){finish=kind==='won'?2.65:.7;hint('',0)}
+ if(kind==='won'||kind==='lost'){rescue.forget();finish=kind==='won'?2.65:.7;hint('',0)}
 });
 const state=world.state;
+const rescue=createRescue();
 const touch=()=>document.body.classList.contains('touch');
 let lefty=false;
 try{lefty=localStorage.getItem('skybreak-lefty')==='yes'}catch{}
@@ -106,38 +109,51 @@ $('sound').onclick=()=>{
  audio();tone(550,740,.16);$('sound').blur()
 };
 const keys=new Set(),blasts=new Set(),jumps=new Set(),knob=$('stick').firstElementChild;
+const owners=new Map();
+let blurTimer=0;
+function cancelBlur(){
+ if(blurTimer){clearTimeout(blurTimer);blurTimer=0}
+}
 let stick=null,x=0,z=0,jump=false,fire=false,superQueued=false;
 function queueSuper(){
  if(mode==='play'&&!state.done&&state.player.armor===5&&!state.shock)superQueued=true
 }
-$('super').addEventListener('pointerdown',e=>{
- if(e.button===0){e.preventDefault();queueSuper()}
-});
 $('super').onclick=e=>{if(e.detail===0)queueSuper();$('super').blur()};
 function rest(){
  x=z=0;stick=null;knob.style.transform='';$('stick').classList.remove('active')
 }
 function clear(){
+ cancelBlur();
+ for(const [id,{node}] of owners)if(node.hasPointerCapture(id))node.releasePointerCapture(id);
+ owners.clear();
  rest();keys.clear();blasts.clear();jumps.clear();jump=fire=superQueued=false;
+ state.player.jumpBuffer=0;
  for(const id of ['attack','jump'])$(id).classList.remove('down')
 }
 function move(e){
+ if(!owners.has(e.pointerId))return;
+ cancelBlur();
+ if(e.pointerType==='mouse'&&!e.buttons){release(e);return}
  if(stick?.id!==e.pointerId)return;
- let dx=e.clientX-stick.x,dz=e.clientY-stick.y,d=hypot(dx,dz),f=clamp((d/stick.size-.1)/.9);
- const input=f*(.67+.33*f);
- x=input*dx/max(1,d);z=input*dz/max(1,d);
- knob.style.transform='translate('+x*stick.size+'px,'+z*stick.size+'px)'
+ ({x,z}=steer(stick,e,innerWidth,innerHeight));
+ knob.style.transform='translate('+x*stick.travel+'px,'+z*stick.travel+'px)'
 }
 function press(e){
- if(mode!=='play'||state.done)return;
+ if(mode!=='play'||state.done||e.button!==0)return;
+ cancelBlur();
  const node=e.currentTarget,id=e.pointerId;
  e.preventDefault();
- node.setPointerCapture(id);
+ const finger=e.pointerType==='touch'||e.pointerType==='pen';
  const steeringSide=lefty?e.clientX>innerWidth*.45:e.clientX<innerWidth*.55;
- if(node===$('stick')||(node===$('view')&&e.pointerType==='touch'&&steeringSide)){
+ const steering=node===$('stick')||(node===$('view')&&finger&&steeringSide);
+ // A contact keeps the job it started with, even over Pause or another
+ // thumb's button. Window listeners still work if capture is unavailable.
+ owners.set(id,{node,finger});
+ try{node.setPointerCapture(id)}catch{}
+ if(node===$('super')){queueSuper();return}
+ if(steering){
   if(stick)return;
-  const r=$('stick').getBoundingClientRect(),fixed=node===$('stick');
-  stick={id,x:fixed?r.x+r.width/2:e.clientX,y:fixed?r.y+r.height/2:e.clientY,size:r.width*.28};
+  stick=startStick(id,$('stick').getBoundingClientRect(),e,node===$('stick'),finger);
   $('stick').classList.add('active');
   move(e)
  }else if(node===$('jump')){
@@ -145,17 +161,41 @@ function press(e){
  }else{fire=true;blasts.add(id);$('attack').classList.add('down')}
 }
 function release(e){
- const id=e.pointerId;
+ const id=e.pointerId,owner=owners.get(id);
+ if(!owner)return;
+ if(e.type==='lostpointercapture'&&e.target!==owner.node)return;
+ owners.delete(id);
+ const cancelled=e.type==='pointercancel'||e.type==='touchcancel';
  if(stick?.id===id)rest();
- if(jumps.delete(id)&&!jumps.size)$('jump').classList.remove('down');
- if(blasts.delete(id)&&!blasts.size)$('attack').classList.remove('down')
+ if(jumps.delete(id)&&!jumps.size){
+  $('jump').classList.remove('down');
+  if(cancelled){jump=false;state.player.jumpBuffer=0}
+ }
+ if(blasts.delete(id)&&!blasts.size){
+  $('attack').classList.remove('down');
+  if(cancelled)fire=false
+ }
+ if(cancelled&&owner.node===$('super'))superQueued=false
 }
-for(const id of ['view','stick','attack','jump']){
- const el=$(id);
- el.addEventListener('pointerdown',press);
- el.addEventListener('pointermove',move);
- for(const action of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(action,release)
+for(const id of ['view','stick','attack','jump','super'])$(id).addEventListener('pointerdown',press);
+window.addEventListener('pointermove',move,true);
+for(const action of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(action,release,true);
+
+// Cancel browser pan, zoom and pull-to-refresh at the start of gameplay
+// gestures. Leave buttons in the toolbar and scrollable dialogs usable.
+function keepOnStage(e){
+ if(mode!=='play'||!e.cancelable)return;
+ if(e.type==='touchstart'&&$('tools').contains(e.target))return;
+ e.preventDefault()
 }
+for(const name of ['touchstart','touchmove','gesturestart','gesturechange','gestureend']){
+ window.addEventListener(name,keepOnStage,{capture:true,passive:false})
+}
+function endTouches(e){
+ if(!e.touches.length)for(const [pointerId,owner] of owners)if(owner.finger)release({pointerId,type:e.type})
+}
+window.addEventListener('touchend',endTouches,true);
+window.addEventListener('touchcancel',endTouches,true);
 const arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyA','KeyS','KeyD','KeyW','Space','KeyJ','KeyF','KeyK','KeyI','KeyL'];
 window.addEventListener('keydown',e=>{
  if(e.metaKey||e.altKey||e.ctrlKey)return;
@@ -174,8 +214,26 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyF'||(!lefty&&e.code==='KeyK'))fire=true
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-window.addEventListener('blur',()=>{clear();pause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();music.pause();setThrust(0)}});
+// Browser chrome can briefly take focus during a long drag. Never simulate
+// a pause-button press for that. Pause immediately on a real app switch.
+function interrupt(){
+ if(mode==='play'||mode==='pause')rescue.save(state);
+ clear();pause();music.pause();setThrust(0)
+}
+window.addEventListener('blur',()=>{
+ keys.clear();cancelBlur();
+ if(mode!=='play')return;
+ if(!touch()){interrupt();return}
+ blurTimer=setTimeout(()=>{
+  blurTimer=0;
+  if(document.hidden||!document.hasFocus())interrupt()
+ },600)
+});
+window.addEventListener('focus',cancelBlur);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)interrupt()});
+window.addEventListener('pagehide',interrupt);
+window.addEventListener('pageshow',e=>{if(e.persisted){clear();last=performance.now()}});
+window.addEventListener('orientationchange',clear);
 document.addEventListener('contextmenu',e=>e.preventDefault());
 function down(a,b,c){return +(keys.has(a)||keys.has(b)||(lefty&&keys.has(c)))}
 const hearts=$('hearts'),bars=$('charge').children;
@@ -272,20 +330,49 @@ function modal(tag,title,detail,label,action,restart=false){
 const controls=()=>'<p>Move with the <b data-move>'+movementLabel()+'</b>. '+(touch()?'Tap the <b>arrows</b> to jump or boost. Hold <b>⚡</b> to fire.':'Press <b>Space</b> to jump or boost. Hold <b>F</b> or click to fire.')+'</p>';
 const battle=()=>'<p>Beat <b>5 aliens</b> to charge your armor. '+(touch()?'Tap <b>Super Blast</b>':'Press <b>Q</b> for <b>Super Blast</b>')+' when you’re ready.</p>';
 const mission='<p>Get your jetpack with <b>1 gold ring</b>. Jet jump at <b>4</b>. At <b>8</b>, head to the <b>blue launch pad</b>.</p><p>Fly through <b>6 blue rings</b> and the last gold ring to light the sky beacon.</p>';
-function home(){setMode('home');$('launch').focus({preventScroll:true})}
+// Some embedded browsers leave the outer sheet in charge of system
+// gestures. Use native fullscreen when offered and otherwise stay inline.
+let gameFullscreen=false;
+function expand(){
+ if(!touch()||navigator.standalone||matchMedia('(display-mode: standalone)').matches||
+   document.fullscreenElement||document.webkitFullscreenElement)return;
+ const root=document.documentElement;
+ try{
+  if(document.fullscreenEnabled&&root.requestFullscreen){
+   root.requestFullscreen({navigationUI:'hide'}).then(()=>{gameFullscreen=true}).catch(()=>{})
+  }else if(document.webkitFullscreenEnabled&&root.webkitRequestFullscreen){
+   root.webkitRequestFullscreen();gameFullscreen=true
+  }
+ }catch{}
+}
+function home(){
+ if(mode!=='home')rescue.forget();
+ setMode('home');$('launch').focus({preventScroll:true});
+ if(gameFullscreen){
+  gameFullscreen=false;
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  else if(document.webkitFullscreenElement)document.webkitExitFullscreen?.()
+ }
+}
 function play(){
  if(!display)return;
- world.reset();display.reset();armorTip=finish=0;music.currentTime=0;setMode('play');
+ rescue.forget();
+ world.reset();display.reset();armorTip=finish=0;music.currentTime=0;setMode('play');expand();
  hint('The beacon’s out! Grab a ring to get your jetpack.',5,island);
  hud();display.draw(0);last=performance.now()
 }
-function pause(){
- if(mode!=='play'||state.done)return;
+function pause(recovered=false){
+ if((mode!=='play'&&!recovered)||state.done)return;
  setMode('pause');
+ if(recovered){
+  const label=state.player.jetpack?relay:island;
+  modal(label,'Welcome back','<p><b>'+state.points+'/20 gold rings</b> &nbsp;·&nbsp; '+state.kills+'/7 aliens</p><p>Pick up where you left off.</p>','Resume',resume,true);
+  return
+ }
  const guide=state.player.jetpack?'<p>Steer through <b>6 blue rings</b>, then the big <b>gold ring</b>. EVO handles the climb.</p>':state.jetpack.active?'<p>Run to the <b>blue launch pad</b>. The remaining gold rings will follow you into the sky.</p>':mission;
  modal(state.player.jetpack?relay:island,'Paused',guide+controls()+battle(),'Resume',resume,true)
 }
-function resume(){setMode('play');last=performance.now()}
+function resume(){setMode('play');expand();last=performance.now()}
 function results(){
  const won=state.done==='won';
  setMode(state.done);
@@ -299,11 +386,11 @@ function results(){
  const perfect=state.points===20&&state.kills===7;
  modal(won?(record?'New best time':'Sky Relay complete'):'Shield down',won?(perfect?'Perfect clear!':'Beacon lit!'):'Try again!',stats+(won?'<p>Sky beacon restored in <b>'+seconds+' seconds</b></p>':'<p>Hold <b>'+(touch()?'⚡':'F')+'</b> for automatic fire.</p>'),won?'Play again':'Retry',play)
 }
-$('launch').onclick=$('restart').onclick=play;$('back').onclick=home;$('pause').onclick=pause;
+$('launch').onclick=$('restart').onclick=play;$('back').onclick=home;$('pause').onclick=()=>pause();
 $('help').onclick=()=>modal('EVO  /  Skybreak','How to play',controls()+mission+battle(),'Play',play);
 function loop(now){
  requestAnimationFrame(loop);
- if(mode!=='play')return;
+ if(mode!=='play'||document.hidden)return;
  const dt=clamp((now-last)*.001,0,.09);last=now;
  if(!state.done){
   const input={x:x+down('KeyD','ArrowRight','KeyL')-down('KeyA','ArrowLeft','KeyJ'),z:z+down('KeyS','ArrowDown','KeyK')-down('KeyW','ArrowUp','KeyI'),fire:fire||!!blasts.size||keys.has('KeyF')||(!lefty&&keys.has('KeyK')),jump};
@@ -319,9 +406,12 @@ function problem(){
 }
 try{
  display=createRenderer($('view'),state);
+ if(rescue.restore(state)){
+  display.reset(true);hud();pause(true)
+ }
  display.draw(0);
  $('launch').disabled=false;$('startText').textContent='Play';
  requestAnimationFrame(loop)
 }catch(e){problem();console.error(e)}
-$('view').addEventListener('webglcontextlost',e=>{e.preventDefault();pause()});
+$('view').addEventListener('webglcontextlost',e=>{e.preventDefault();interrupt()});
 $('view').addEventListener('webglcontextrestored',()=>{display?.draw(0)});

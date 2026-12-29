@@ -336,10 +336,11 @@ export function createRenderer(canvas,state){
   skies(t,p,reduced.matches);vista(t,p,reduced.matches);ground(t,p,reduced.matches);direct(p);
   lens.draw(scene,cam.position.distanceTo(point.set(x,p.y+1,z)),clamp(boostFov/6),high,impact*motion)
  }
- return {draw,reset(){
+ return {draw,reset(recovered=false){
    detail.reset();
    for(const o of rings){o.caught=-1;o.root.scale.setScalar(1)}
-   transfers.length=parts.length=0;shake=intro=outro=look=boostFov=attach=pan=run=roll=impact=0;snap=true
+   transfers.length=parts.length=0;shake=intro=outro=look=boostFov=attach=pan=run=roll=impact=0;snap=true;
+   if(recovered)intro=attach=1
   },event(kind,origin){
    if(!reduced.matches){
     detail.event(kind,origin);

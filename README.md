@@ -6,7 +6,11 @@ Aliens knocked out the sky beacon. Help EVO power up his jetpack on Spark Island
 
 ## Play
 
-Open the public link on a computer or tablet. No account is required. Touch controls appear automatically on an iPad. The game remembers sound, handedness and best time in the current browser.
+Open the public link on a phone, tablet or computer. No account is required. Touch controls appear automatically. The game remembers sound, handedness and best time in the current browser.
+
+On iPhone or iPad, open the public link in Safari and choose **Share → Add to Home Screen**. Enable **Open as Web App** if shown. Launch EVO from the new icon to play outside the browser sheet. System gestures at the edges of the screen still work.
+
+If the game goes into the background, it pauses and tries to save your run in this browser. Reopen the same address within 30 minutes and tap **Resume**. **Back** and **Restart** discard the saved run.
 
 ### Offline and local play
 
@@ -26,6 +30,8 @@ Open the public link on a computer or tablet. No account is required. Touch cont
 | Pause | Escape or P | Tap pause |
 
 Choose **Left-handed controls** in **How to play** or **Pause** to move the stick to the right and the action buttons to the left. This also enables IJKL for movement. Space and F still work. The browser saves your preference for the current game address.
+
+On a touchscreen, start on the stick or drag on open space on its side of the screen. A short push reaches full speed. Slide past the stick and pull your thumb back a little to reverse. Your other thumb can hold fire or tap jump while you steer.
 
 ## Level 1 · Spark Island
 
@@ -93,4 +99,5 @@ Open `release/EVO Skybreak.app`. The app is built for the current Mac architectu
 - `src/lens.js`, `src/sun.js`, `src/detail.js` and `src/slipstream.js` handle focus, shadows, atmospheric effects and jet trails.
 - `src/radar.js` draws both maps. `src/course.js`, `src/beacon.js` and `src/super.js` animate the ring course, finale and armor wave.
 - `src/main.js`, `src/page.html` and `src/style.css` handle input, menus, audio and the map.
+- `src/thumb.js` handles stick movement. `src/rescue.js` saves and restores interrupted runs.
 - Three.js is used under the MIT License. Exo 2 is used under the SIL Open Font License. The game includes both notices.

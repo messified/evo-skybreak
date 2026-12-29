@@ -64,7 +64,7 @@ body.flying #jump{background:#105fc3;border-color:#68ffff;box-shadow:0 0 16px #4
 #lefty[aria-checked=true] span{background:#28e4ff}
 #lefty[aria-checked=true] span:after{background:#08224a;transform:translateX(1.18em)}
 #lefty:not([hidden])+#proceed{margin-top:.68em}
-#dialog{overflow-y:auto;touch-action:pan-y}
+#dialog{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
 #dialog *{touch-action:pan-y}
 @media(max-height:520px){#lefty{margin-top:6px;padding:5px 12px;min-height:38px}#lefty:not([hidden])+#proceed{margin-top:.45em}}
 #shade{display:grid;place-items:center;background:#021c42af;backdrop-filter:blur(7px);padding:4vmin}
@@ -189,3 +189,31 @@ body.flying #jump{background:linear-gradient(165deg,#15c7f0,#1046be)}
  @keyframes heartBeat{0%,55%,100%{transform:scale(1)}23%{transform:scale(1.16)}}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Pin the page to the visual play area. The only scrollable surface is
+   the menu dialog, outside active play. Leave thumb room at every edge. */
+html,body{position:fixed;overflow:hidden;overscroll-behavior:none;touch-action:none}
+body{height:100dvh}
+body[data-mode=play],#gameui,#view{overscroll-behavior:none;touch-action:none;-webkit-user-drag:none}
+.touch{
+ --side:clamp(29px,9vmin,66px);
+ --thumbL:max(var(--side),calc(env(safe-area-inset-left) + 15px));
+ --thumbR:max(var(--side),calc(env(safe-area-inset-right) + 15px));
+ --base:max(clamp(29px,9.5dvh,80px),calc(env(safe-area-inset-bottom) + 20px));
+ --lift:min(3dvh,24px)
+}
+.touch #stick{bottom:var(--base);left:var(--thumbL)}
+.touch.lefty #stick{left:auto;right:var(--thumbR)}
+.touch #attack{bottom:var(--base);right:var(--thumbR)}
+.touch #jump{bottom:calc(var(--base) + var(--lift));right:calc(var(--thumbR) + var(--pad)*.79)}
+.touch #super{bottom:calc(var(--base) + var(--pad)*.70 + 16px);right:var(--thumbR)}
+.touch.lefty #attack,.touch.lefty #super{right:auto;left:var(--thumbL)}
+.touch.lefty #jump{right:auto;left:calc(var(--thumbL) + var(--pad)*.79)}
+@media(max-width:540px) and (orientation:portrait){
+ .touch{--pad:min(30vw,136px);--base:max(min(8dvh,68px),calc(env(safe-area-inset-bottom) + 22px))}
+}
+@media(max-height:360px) and (orientation:landscape){
+ .touch{--pad:clamp(88px,32dvh,114px);--base:max(22px,calc(env(safe-area-inset-bottom) + 10px))}
+ .touch #map{width:clamp(52px,19dvh,68px);top:calc(var(--t) + var(--a) + 8px)}
+ .touch #super{bottom:calc(var(--base) + var(--pad)*.71 + 10px)}
+}
