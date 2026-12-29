@@ -19,6 +19,12 @@ If the game goes into the background, it pauses and tries to save your run in th
 - Each launch generates a new link. Closing the window ends sharing. A loaded game keeps running until you reload or close the tab. People on the same local network with the link can play.
 - If the iPad cannot connect, confirm both devices are on the same Wi-Fi, that the network lets devices communicate and that the launcher can accept local connections. Reopen the app after switching networks.
 
+## Customize EVO
+
+Choose **Customize** on the start screen. Drag EVO or tap the arrows to turn him around. Pick a color for **Armor**, **Hair**, **Glow**, **Glasses** or **Skin**. The multicolor **+** opens the device color picker. Choose the crossed circle in **Glasses** to take them off.
+
+**Shuffle** tries a new combination. **Reset** previews the original red hair and black pearl armor. **Back** discards your changes. **Save look** updates the little portrait on the start screen and the character in every level. The large title illustration stays the same. Each browser stores one look for this game address. Colors have no effect on armor charge, sword progress or difficulty.
+
 ## Controls
 
 | Action | Keyboard or mouse | Touch |
@@ -127,6 +133,7 @@ Open `release/EVO Skybreak.app`. The app is built for the current Mac architectu
 - `src/stages.js` defines the twelve routes, flight paths and palettes. `src/layout.js` applies the selected route.
 - `src/world.js` runs movement, pickups, shields and combat. Tests are in `test/`.
 - `src/hero.js`, `src/jetpack.js` and `src/aliens.js` contain the characters, flight gear and animation rigs.
+- `src/looks.js` stores appearance settings. `src/studio.js`, `src/studio.css` and `src/fitting.js` handle the menu and its 3D preview.
 - `src/sky.js`, `src/vista.js`, `src/ground.js` and `src/render.js` draw the level.
 - `src/lens.js`, `src/sun.js`, `src/detail.js` and `src/slipstream.js` handle focus, shadows, atmospheric effects and jet trails.
 - `src/radar.js` draws both maps. `src/course.js`, `src/beacon.js` and `src/super.js` animate the ring course, finale and armor wave.

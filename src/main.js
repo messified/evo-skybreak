@@ -10,13 +10,14 @@ import {startStick,steer} from './thumb.js';
 import {startSwipe,trackSwipe} from './swipe.js';
 import {createRescue} from './rescue.js';
 import {createTuner} from './tuning.js';
+import {createStudio} from './studio.js';
 import {notes,frequency} from './tones.js';
 const $=id=>document.getElementById(id);
 const {sin,min,max,PI}=Math;
 const campaign=createCampaign();
 const stageLabel=i=>'Level '+(i+1)+' · '+notes[i]+' · '+stages[i].name;
 let lastNote=-1,bladeTip=false,justEarned=false;
-let mode='home',display,finish=0,tipTime=0,last=0,armorTip=0;
+let mode='home',display,studioFrame,finish=0,tipTime=0,last=0,armorTip=0;
 const noteName=()=>notes[state.stage];
 const chapter=()=>stageLabel(state.stage);
 const finaleDuration=4.8,strumAt=1.42;
@@ -295,7 +296,7 @@ window.addEventListener('touchend',endTouches,true);
 window.addEventListener('touchcancel',endTouches,true);
 const arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyA','KeyS','KeyD','KeyW','Space','KeyJ','KeyF','KeyK','KeyI','KeyL'];
 window.addEventListener('keydown',e=>{
- if(e.metaKey||e.altKey||e.ctrlKey||mode==='tune')return;
+ if(e.metaKey||e.altKey||e.ctrlKey||mode==='tune'||mode==='studio')return;
  if(e.code==='Escape'&&$('dialog').classList.contains('artifact')&&!$('shade').hidden){$('back').click();return}
  if(e.code==='Escape'||(e.code==='KeyP'&&mode!=='home')){
   if(e.repeat)return;
@@ -608,6 +609,7 @@ $('inspect').onclick=()=>viewArtifact(false);
 $('keyInfo').onclick=()=>viewArtifact(true);
 function loop(now){
  requestAnimationFrame(loop);
+ if(mode==='studio'){studioFrame(now);return}
  if(mode!=='play'||document.hidden)return;
  const dt=clamp((now-last)*.001,0,.09);last=now;
  if(!state.done){
@@ -643,6 +645,7 @@ try{
  const initial=campaign.playable(saved)?saved:campaign.next;
  if(initial){setLevel(initial);world.reset(initial);radar=createRadar()}
  display=createRenderer($('view'),state,campaign);
+ studioFrame=createStudio(display,setMode);
  if(rescue.restore(state)){
   display.reset(true);hud();pause(true)
  }

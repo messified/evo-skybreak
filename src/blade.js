@@ -272,7 +272,7 @@ export function createBlade(){
         float full=smoothstep(11.84,12.,tuned);
         float edge=.106*(1.-smoothstep(1.49,1.80,at.y));
         float fall=max(0.,abs(at.x)-edge);
-        float aura=exp2(-fall*(32.-12.*full));
+        float aura=exp2(-fall*(32.-12.*full))*(1.-smoothstep(.195,.305,abs(at.x)));
         aura*=smoothstep(.265,.368,at.y)*(1.-smoothstep(1.745,1.885,at.y));
         float pulse=.5+.5*cos(7.*at.y-time*3.1);
         vec3 c=mix(vec3(.05,.78,1.),vec3(1.,.66,.10),full*.62*pulse);

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {createHero} from './hero.js';
+import {createFitting} from './fitting.js';
 import {createKey} from './key.js';
 import {createUniverse} from './universe.js';
 import {stages} from './stages.js';
@@ -394,7 +395,15 @@ export function createRenderer(canvas,state,campaign){
   badge.animate([{opacity:0},{opacity:1,offset:.09},{opacity:1,offset:.63},
     {opacity:0,translate:reduced.matches?'0':'0 -32px'}],{duration:810}).onfinish=()=>badge.remove()
  }
- return {draw,inspect,showPitch,reset(recovered=false){
+ let fitting;
+ return {draw,inspect,showPitch,
+  setLook(look){hero.setLook(look)},
+  preview(canvas,look,angle,t,dt){
+   fitting??=createFitting(renderer,campaign,reduced);
+   fitting.preview(canvas,look,angle,t,dt)
+  },
+  endPreview(){fitting?.endPreview()},
+  reset(recovered=false){
    document.querySelectorAll('.alienTone').forEach(b=>b.remove());
    if(terrain!==layout.stage){
     ground.dispose();terrain=layout.stage;ground=createGround(scene,layout);setLight();

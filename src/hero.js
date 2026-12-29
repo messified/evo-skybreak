@@ -4,19 +4,26 @@
  * plates their nacre, and gives each sculpted lock its own color bands.
  */
 import * as T from 'three'
+import {parts as lookParts} from './looks.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z), PI=Math.PI, TAU=PI*2
 const black=0x140e1a, rubber=0x241f36, skin=0xffbe8e, light=0x35ffff
 const paint=0, gloss=1, pearl=2, fire=3, flat=4, flesh=5, enamel=6, conduit=7, blade=8
+// Negative detail codes label existing geometry inside a joint's batch.
+// The hair UVs and skin heights occupying this channel are nonnegative.
+const frame=-1,accent=-2,roots=-3,browTint=-4,complexion=-5
 // Display colors in the same sRGB palette as the hand-painted armor shader.
 const chargeColors=[0x000000,0x1bfcff,0x398bff,0xcb62ff,0xff6727,0xffbd13]
 // Each lock bends from its own root. Both passes must use the same curve,
 // including the ink silhouette, or the outline will trail the hair.
 const windShader=`
-  uniform vec4 wind;
+  uniform vec4 wind,glasses;
   attribute vec3 pigment;
+  bool hiddenPart(float finish,vec2 details,float level){
+    return (finish>6.5 && details.y>level)||(details.x==${frame}. && glasses.a<0.);
+  }
   vec3 comb(vec3 p,float kind,float u){
     if(abs(kind-3.)>.1)return p;
     float phase=wind.w+pigment.x*6.28-2.4*u;
@@ -29,29 +36,42 @@ const windShader=`
     return p;
   }`
 function surface() {
+  const dyes=Object.fromEntries(lookParts.map(name=>[name,{value:new T.Vector4(0,0,0,0)}]))
   return new T.ShaderMaterial({
-    uniforms:{impact:{value:0},charge:{value:new T.Vector4()},ion:{value:new T.Vector3()},wind:{value:new T.Vector4()}},
+    uniforms:{...dyes,impact:{value:0},charge:{value:new T.Vector4()},ion:{value:new T.Vector3()},wind:{value:new T.Vector4()}},
     vertexShader:`
       ${windShader}
       attribute float finish;
       attribute vec2 details;
-      uniform vec4 charge;
+      uniform vec4 charge,hair,skin,glow;
       varying vec3 vN, vC, vP;
       varying float kind;
       varying vec2 art;
       void main(){
-        if(finish>6.5 && details.y>charge.x){
+        if(hiddenPart(finish,details,charge.x)){
           gl_Position=vec4(2.,2.,2.,1.);
           return;
         }
         vC=pigment; kind=finish; art=details;
+        if(glasses.a>0. && details.x==${frame}. && finish>5.5)vC=glasses.rgb;
+        if(skin.a>0. && (finish==5. || details.x==${complexion}.)){
+          vC=skin.rgb*pigment/vec3(1.,190./255.,142./255.);
+        }
+        if(hair.a>0.){
+          if(details.x==${roots}.)vC=hair.rgb*pigment.r+vec3(.018,.012,.035);
+          if(details.x==${browTint}.)vC=hair.rgb*.19+vec3(.048,.025,.035);
+        }
+        if(glow.a>0. && details.x==${accent}.){
+          kind=4.;
+          vC=glow.rgb*1.14;
+        }
         vN=normalMatrix*normal;
         vec4 pp=modelViewMatrix*vec4(comb(position,finish,details.y),1.);
         vP=pp.xyz; gl_Position=projectionMatrix*pp;
       }`,
     fragmentShader:`
       uniform float impact;
-      uniform vec4 charge;
+      uniform vec4 charge,armor,hair,glow;
       uniform vec3 ion;
       varying vec3 vN,vC,vP;
       varying float kind;
@@ -83,6 +103,12 @@ function surface() {
           c=(vec3(.83,.78,1.05)*base+sheen*(.095+band*.38+line*.19+key*.33)*(.64+.36*fill))*vC;
           float horizon=smoothstep(.28,.76,ref.y);
           c*=vec3(.74,.71,.9)+.29*horizon;
+          if(armor.a>0.){
+            // Tinted enamel below the existing layers of nacre, so even
+            // black and white plates retain the flowing reflections.
+            vec3 baseCoat=armor.rgb*vC*(.23+.48*fill+.11*band+.043*horizon);
+            c=c*.56+baseCoat+sheen*(.15*line+.13*key);
+          }
           c+=rim*vec3(.28,.35,.43)+.085*vec3(.3,.65,1.)*horizon;
           c+=vec3(.94,.85,.61)*smoothstep(.82,.99,d)*.38;
           c+=vec3(.14,.48,.63)*smoothstep(.62,.96,dot(n,vec3(-.8,.55,-.18)))*edge;
@@ -104,18 +130,30 @@ function surface() {
           vec3 red=mix(vec3(.30,.005,.065),vec3(1.,.044,.018),smoothstep(.07,.57,t));
           red+=vec3(.18,.060,.018)*groove;
           vec3 gold=mix(vec3(1.,.34,.003),vec3(1.,.96,.25),smoothstep(.48,.93,t));
+          vec3 shine=vec3(.57,.46,.25),gloss=vec3(.42,.24,.145);
+          vec3 border=vec3(.42,.15,.026),tip=vec3(1.,.81,.45);
+          if(hair.a>0.){
+            vec3 dye=hair.rgb,light=mix(dye,vec3(.82,.91,1.),.55);
+            red=mix(dye*.28+vec3(.014,.008,.032),dye*.91+.026,smoothstep(.04,.52,t));
+            red+=light*.15*groove;
+            gold=mix(dye*.86+light*.15,mix(light,vec3(1.),.43),smoothstep(.59,.98,t));
+            shine=light*.53;gloss=light*.41;border=light*.35;tip=light;
+          }
           c=mix(red,gold,smoothstep(.49,.655,t+.065*strand));
           c*=.62+.38*smoothstep(-.5,.6,d);
           c*=.58+.42*smoothstep(.03,.48,h);
           // Warm longitudinal glints with a soft transverse catch light.
           float arc=1.-smoothstep(.018,.138,abs(ref.y-.54-.21*n.x));
-          c+=vec3(.57,.46,.25)*smoothstep(.52,.84,t)*strand;
-          c+=vec3(.42,.24,.145)*arc*(.31+.69*groove);
+          c+=shine*smoothstep(.52,.84,t)*strand;
+          c+=gloss*arc*(.31+.69*groove);
           c*=.57+.43*smoothstep(.01,.25,facing);
-          c+=rim*vec3(.42,.15,.026)*smoothstep(.16,.8,h);
-          c+=vec3(1.,.81,.45)*smoothstep(.72,.99,h)*(.28+.38*edge);
+          c+=rim*border*smoothstep(.16,.8,h);
+          c+=tip*smoothstep(.72,.99,h)*(.28+.38*edge);
         }
-        else if(kind>3.5 && kind<4.5){c=vC;}
+        else if(kind>3.5 && kind<4.5){
+          c=vC;
+          if(glow.a>0. && art.x==${accent}.)c+=vec3(.10+.21*rim);
+        }
         else if(kind>4.5 && kind<5.5){
           float shade=smoothstep(-.55,-.02,.38*d+.62*n.y);
           c=vC*mix(vec3(.89,.67,.61),vec3(1.,1.,1.),shade);
@@ -129,7 +167,11 @@ function surface() {
           float shineLine=pow(max(0.,dot(ref,normalize(vec3(.28,.68,.67)))),9.);
           float center=smoothstep(.17,.92,facing);
           if(kind<7.5){
-            c=ion*(1.18+.35*center)+vec3(.32+shine)*center;
+            // Keep the charge tier on the outer vanes and the power-up
+            // flash. The inlay underneath still carries EVO's chosen hue.
+            vec3 inlay=ion;
+            if(glow.a>0.)inlay=mix(ion,glow.rgb,.67*(1.-max(charge.w,charge.z)));
+            c=inlay*(1.18+.35*center)+vec3(.32+shine)*center;
           }else{
             c=mix(vec3(.09,.08,.18),ion,.69+.24*d);
             c+=ion*shine+vec3(.55)*shineLine+rim*.34;
@@ -146,6 +188,13 @@ function surface() {
 }
 export function createHero(){
   const mat=surface(), batches=new Map()
+  function setLook(look={}){
+    for(const name of lookParts){
+      const color=look[name]
+      const mode=color==null?0:name==='glasses'&&color===-1?-1:1
+      mat.uniforms[name].value.set((color>>16&255)/255,(color>>8&255)/255,(color&255)/255,mode)
+    }
+  }
   function node(parent,x=0,y=0,z=0){
     const obj=new T.Group()
     obj.position.set(x,y,z)
@@ -161,8 +210,8 @@ export function createHero(){
     for(let i=0;i<count;i++){
       C[3*i]=R;C[3*i+1]=G;C[3*i+2]=B
       K[i]=kind
-      D[2*i]=kind===fire?tex.getX(i):kind===flesh?g.attributes.position.getY(i):0
-      D[2*i+1]=kind===fire?tex.getY(i):phase
+      D[2*i]=kind===fire?tex.getX(i):kind===flesh?g.attributes.position.getY(i):Math.min(0,phase)
+      D[2*i+1]=kind===fire?tex.getY(i):Math.max(0,phase)
     }
     g.deleteAttribute('uv')
     g.setAttribute('pigment',new T.BufferAttribute(C,3))
@@ -170,20 +219,20 @@ export function createHero(){
     g.setAttribute('details',new T.BufferAttribute(D,2))
     batches.get(obj).push(g.index?g.toNonIndexed():g)
   }
-  function ball(o,p,xyz,col,k=paint,n=12){
+  function ball(o,p,xyz,col,k=paint,n=12,role=0){
     const g=new T.SphereGeometry(1,n,Math.max(5,Math.floor(n*.67)))
     g.scale(...xyz).translate(...p)
-    add(o,g,col,k)
+    add(o,g,col,k,role)
   }
-  function box(o,p,xyz,r,col,k=paint,rotation){
+  function box(o,p,xyz,r,col,k=paint,rotation,role=0){
     let g=new RoundedBoxGeometry(...xyz,1,r)
     if(rotation)g.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(...rotation)))
     g.translate(...p)
-    add(o,g,col,k)
+    add(o,g,col,k,role)
   }
-  function pipe(o,coords,r,col,k=flat,ns=0){
+  function pipe(o,coords,r,col,k=flat,ns=0,role=0){
     const curve=new T.CatmullRomCurve3(coords.map(e=>V(...e)))
-    add(o,new T.TubeGeometry(curve,ns||Math.max(coords.length,5),r,6),col,k)
+    add(o,new T.TubeGeometry(curve,ns||Math.max(coords.length,5),r,6),col,k,role)
   }
   // Elliptical lofts. Rows define y, width, depth, forward and lateral offset.
   function shell(o,rows,col=0xffffff,k=pearl,N=12,phase=0,warp=null){
@@ -219,7 +268,7 @@ export function createHero(){
     const mix=c=>T.MathUtils.lerp(a[c]||0,b[c]||0,(y-a[0])/(b[0]-a[0]))
     return mix(3)+mix(2)*Math.sqrt(Math.max(.04,1-(x/mix(1))**2))
   }
-  function sticker(o,s,contour,z,col,yc=111){
+  function sticker(o,s,contour,z,col,yc=111,role=0){
     const c=contour.reduce((p,v)=>[p[0]+v[0]/contour.length,p[1]+v[1]/contour.length],[0,0])
     let ps=[]
     const push=([x,y])=>ps.push(s*x,y-yc,skinDepth(x,y)+z)
@@ -235,7 +284,7 @@ export function createHero(){
       for(let j=0;j<ps.length/3;j+=3) ix.push(j,j+2,j+1)
       g.setIndex(ix)
     }
-    add(o,g,col,flat)
+    add(o,g,col,flat,role)
   }
   const oval=(cx,cy,w,h,cap=()=>Infinity)=>Array.from({length:24},(_,i)=>{
     const a=TAU*i/24,x=cx+w*Math.cos(a)
@@ -243,7 +292,7 @@ export function createHero(){
   })
   for(const s of [-1,1]){
     ball(head,[151*s,93,0],[39,46,28],skin,flesh)
-    ball(head,[157*s,91,18],[23,30,14],0xdc785e)
+    ball(head,[157*s,91,18],[23,30,14],0xdc785e,paint,12,complexion)
     ball(head,[151*s,82,27],[15,13,7],skin,flesh)
     // Eye whites, blue irises below the sloping eyelid and twin catch lights.
     sticker(eyes,s,[[14,110],[40,130],[83,149],[112,151],[106,118],[92,91],[75,81],[38,80],[25,86],[17,98]],5,black)
@@ -257,16 +306,16 @@ export function createHero(){
     sticker(eyes,s,oval(63,95,3,3),24,0xe7ffff)
     pipe(lids,[[21*s,110,147],[53*s,101,138],[91*s,108,113],[105*s,115,101]],4,black,flat,9)
     const brow=[[15,124],[44,152],[93,194],[114,205],[102,181],[65,153],[30,130]]
-    sticker(head,s,brow,8,0x1c1015,0)
-    sticker(head,s,oval(101,63,14,5),4,0xff977b,0)
+    sticker(head,s,brow,8,0x1c1015,0,browTint)
+    sticker(head,s,oval(101,63,14,5),4,0xff977b,0,complexion)
     const contour=[[16,108],[27,136],[80,154],[135,154],[145,143],[136,94],[121,74],[82,68],[35,71],[20,83],[16,108]]
     const glass=(x,y)=>169-.0035*x*x-.0008*(y-108)**2
-    pipe(head,contour.map(([x,y])=>[s*x,y,glass(x,y)]),5.8,0x090916,enamel,36)
-    pipe(head,contour.slice(0,5).map(([x,y])=>[x*s,y,glass(x,y)]),9,0x090914,enamel,17)
-    pipe(head,[[142*s,145,96],[149*s,140,57],[154*s,131,5],[151*s,124,-22]],8,0x100d17,enamel,8)
-    ball(head,[132*s,149,114],[6,2,4],0xf2ffff,flat,8)
+    pipe(head,contour.map(([x,y])=>[s*x,y,glass(x,y)]),5.8,0x090916,enamel,36,frame)
+    pipe(head,contour.slice(0,5).map(([x,y])=>[x*s,y,glass(x,y)]),9,0x090914,enamel,17,frame)
+    pipe(head,[[142*s,145,96],[149*s,140,57],[154*s,131,5],[151*s,124,-22]],8,0x100d17,enamel,8,frame)
+    ball(head,[132*s,149,114],[6,2,4],0xf2ffff,flat,8,frame)
   }
-  pipe(head,[[-19,116,168],[0,124,171],[19,116,168]],8.5,0x0c0814,enamel)
+  pipe(head,[[-19,116,168],[0,124,171],[19,116,168]],8.5,0x0c0814,enamel,5,frame)
   ball(head,[0,78,131],[6,9,10],0xf6986c,flesh)
   pipe(mouth,[[-25,-3,120],[0,3,130],[25,-3,120]],2.9,0x400f19)
   // A swept, fluted volume follows a quadratic spine for every lock.
@@ -297,8 +346,8 @@ export function createHero(){
     const drag=Math.floor(124-110*Math.cos(orientation))
     add(hair,g,(seed<<16)|(drag<<8),fire)
   }
-  ball(hair,[0,107,-41],[163,119,149],0x65101f,paint,20)
-  ball(hair,[0,26,-92],[149,134,116],0x500916)
+  ball(hair,[0,107,-41],[163,119,149],0x65101f,paint,20,roots)
+  ball(hair,[0,26,-92],[149,134,116],0x500916,paint,12,roots)
   // Crown with a high curled peak, a central bang, paired swept wings and nape.
   quill([0,222,-6],[44,546,-65],[-18,648,-132],104,87,0)
   quill([-44,262,56],[-138,425,24],[-80,570,-63],85,79,-.6)
@@ -335,9 +384,9 @@ export function createHero(){
   for(const s of [-1,1]){
     box(pelvis,[0,35,84*s],[108,40,26],7,0x363244,gloss)
     box(pelvis,[0,35,96*s],[80,27,11],4,black)
-    box(pelvis,[0,35,103*s],[54,10,6],3,light,flat)
+    box(pelvis,[0,35,103*s],[54,10,6],3,light,flat,null,accent)
     // Floating crest set into the front and back of the breastplate.
-    const crest=(r,z,c,k)=>box(chest,[0,155,z*s],[r,r,13],5,c,k,[0,0,PI/4])
+    const crest=(r,z,c,k)=>box(chest,[0,155,z*s],[r,r,13],5,c,k,[0,0,PI/4],c===light?accent:0)
     crest(65,117,black,gloss)
     crest(49,125,0xffb453,enamel)
     crest(38,133,0x211630,gloss)
@@ -345,7 +394,7 @@ export function createHero(){
     for(const d of [-1,1]){
       const seam=[[0,160,d*108],[55*s,199,d*95],[107*s,243,d*53]]
       pipe(chest,seam,17,black,gloss,7)
-      pipe(chest,seam.map(([x,y,z])=>[x,y+5,z+6*d]),12,0xe5dfff,pearl,8)
+      pipe(chest,seam.map(([x,y,z])=>[x,y+5,z+6*d]),12,0xe5dfff,pearl,8,accent)
     }
   }
   const limbs=[]
@@ -354,10 +403,10 @@ export function createHero(){
     ball(arm,[0,-56,0],[44,65,48],rubber,gloss)
     shell(arm,[[-102,41,40],[-78,49,52],[-29,55,53],[-18,40,44]],0xffffff,pearl,10,.4)
     shell(arm,[[-50,60,69],[-43,79,77],[-11,81,82],[32,65,75],[56,34,50],[61,15,26]],0xffffff,pearl,10,.15,(p,i,u)=>{p[1]-=s*u*16})
-    shell(arm,[[-44,77,77],[-39,83,81],[-31,84,83],[-29,79,79]],0x86edff,enamel,10,0,(p,i,u)=>{p[1]-=s*u*16})
+    shell(arm,[[-44,77,77],[-39,83,81],[-31,84,83],[-29,79,79]],0x86edff,enamel,10,accent,(p,i,u)=>{p[1]-=s*u*16})
     ball(fore,[0,0,0],[44,42,44],rubber,gloss)
     shell(fore,[[-115,50,50],[-110,58,60],[-44,61,66],[-7,55,58],[7,41,41]],0xffffff,pearl,12,1)
-    shell(fore,[[-107,54,53],[-102,61,62],[-84,62,63],[-81,56,57]],0x12e9ff,flat)
+    shell(fore,[[-107,54,53],[-102,61,62],[-84,62,63],[-81,56,57]],0x12e9ff,flat,12,accent)
     ball(fore,[0,-145,8],[59,49,55],0x5d576d,pearl)
     shell(fore,[[-149,58,51,5],[-126,65,61,7],[-111,61,56],[-104,42,42]],0xeeeaff,pearl,10,.6)
     for(let i=-1.5;i<=1.5;i++)ball(fore,[2*s,-165+2*i,10+i*27],[54-i*i*2,37,18],0xded8ec,pearl,10)
@@ -372,9 +421,9 @@ export function createHero(){
     shell(boot,[[0,60,63],[3,65,67],[20,63,65],[24,53,53]],0xd8e5ff,pearl)
     for(const d of [-1,1]){
       box(knee,[0,-53,70*d],[47,69,16],7,0x25182f,gloss)
-      box(knee,[0,-48,78*d],[21,39,8],4,light,flat)
+      box(knee,[0,-48,78*d],[21,39,8],4,light,flat,null,accent)
     }
-    shell(boot,[[-67,73,95,25],[-62,79,100,25],[-55,79,98,25],[-49,71,90,24]],0x8ec6e8,enamel,14)
+    shell(boot,[[-67,73,95,25],[-62,79,100,25],[-55,79,98,25],[-49,71,90,24]],0x8ec6e8,enamel,14,accent)
     // A charge builds from the gauntlets out to the boots and pauldrons.
     // The swept vanes sit outside the pack so their silhouettes survive flight.
     shell(fore,[[-110,60,60],[-105,66,67],[-80,67,68],[-76,63,64]],light,conduit,12,1)
@@ -404,7 +453,7 @@ export function createHero(){
       attribute vec2 details;
       uniform vec4 charge;
       void main(){
-        if(finish>6.5 && details.y>charge.x){
+        if(hiddenPart(finish,details,charge.x)){
           gl_Position=vec4(2.,2.,2.,1.);
           return;
         }
@@ -607,5 +656,5 @@ export function createHero(){
     }
   }
   update(0)
-  return {root,chest,hand:limbs.find(l=>l.s===-1).fore,update}
+  return {root,chest,hand:limbs.find(l=>l.s===-1).fore,update,setLook}
 }
