@@ -72,7 +72,7 @@ The public version uses AWS Amplify Hosting in `us-west-2`. It is a manual deplo
 AWS_REGION=us-west-2 AMPLIFY_APP_ID=d7nkr69m10v23 node deploy.mjs
 ```
 
-The script packages only `dist/index.html`, uploads the archive to Amplify's `main` branch, waits for the job, and compares the public page with the build. Set `AWS_PROFILE` for a named profile. Never put AWS credentials in the repository.
+The script packages only `dist/index.html`, uploads the archive to Amplify's `main` branch, waits for the job, and compares the public page with the build. Add `--verify-only` after `deploy.mjs` to check the current public page without publishing. Set `AWS_PROFILE` for a named profile. Never put AWS credentials in the repository.
 
 ### Build the Mac launcher
 
