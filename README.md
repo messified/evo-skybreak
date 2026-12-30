@@ -37,7 +37,7 @@ Pick a color for **Armor**, **Hair**, **Glow**, **Glasses** or **Skin**. The mul
 
 Play starts in **third person**. Tap **First person** in the top corner or press **V** to play through your hero’s eyes.
 
-In first person, push the stick at any angle to run and turn together. Hold a diagonal for a straight diagonal run. While you hold fire, the camera follows a nearby alien ahead so you can dodge and keep shooting. Drag on the side opposite the stick to aim manually. Release the stick and push forward to run where you’re looking. In flight the camera lines up with the course and follows the climb. The victory shot pulls back to show your hero.
+In first person, the stick moves you relative to the screen. Hold left or right to sidestep, or push diagonally to move forward and sideways together. Drag on the opposite side to turn while moving. Hold fire to track a nearby alien ahead. When you stop firing, the camera keeps its heading. In flight the camera lines up with the course and follows the climb. The victory shot pulls back to show your hero.
 
 Tap **Third person** or press **V** again to switch back without restarting. You can also choose either view in **How to play** or **Pause**. Your choice stays active between levels. Returning to the title screen or reloading the game starts you in third person again.
 

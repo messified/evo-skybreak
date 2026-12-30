@@ -77,7 +77,7 @@ function switchView(first){
 $('camera').onclick=()=>switchView(!view.first);
 $('firstPerson').onclick=()=>switchView(true);
 $('thirdPerson').onclick=()=>switchView(false);
-const lookHint=()=>touch()?'Steer to aim · Hold ⚡ to track':'Drag to look around · V to switch view';
+const lookHint=()=>touch()?'Drag on the '+(lefty?'left':'right')+' to look':'Drag to look around · V to switch view';
 $('lefty').onclick=()=>{
  clear();lefty=!lefty;applyLayout();
  try{localStorage.setItem('skybreak-lefty',lefty?'yes':'no')}catch{}
@@ -505,7 +505,7 @@ function modal(tag,title,detail,label,action,restart=false){
 }
 function controlText(){
  const ground=view.first&&(mode==='home'||!state.player.jetpack);
- if(touch())return 'Move with the <b>'+(lefty?'right':'left')+' stick</b>. '+(ground?'Drag on the '+(lefty?'left':'right')+' to look around. ':'')+'Tap the <b>arrows</b> to jump or boost. Hold <b>⚡</b> to fire. Swipe from <b>⚡</b> to swing your sword.';
+ if(touch())return 'Move with the <b>'+(lefty?'right':'left')+' stick</b>. '+(ground?'Drag on the '+(lefty?'left':'right')+' to look. ':'')+'Tap the <b>arrows</b> to jump or boost. Hold <b>⚡</b> to '+(ground?'track and fire':'fire')+'. Swipe from <b>⚡</b> to swing your sword.';
  return 'Move with <b>'+(lefty?'IJKL':'WASD')+'</b>. '+(ground?'Drag or use <b>← →</b> to turn. ':'')+'Press <b>Space</b> to jump or boost. Hold <b>F</b> to fire. Press <b>E</b> to swing your sword and <b>V</b> to switch view.'
 }
 const controls=()=>'<p data-controls>'+controlText()+'</p>';

@@ -87,26 +87,41 @@ test('an untargeted shot can aim due south with bearing zero',()=>{
  assert.ok(state.shots[0].vz>0)
 });
 
-test('a held diagonal stays straight as the view turns to face it at different frame rates',()=>{
+test('holding either side or a diagonal preserves the screen direction at every heading',()=>{
  const state=createWorld().state;
- for(const hz of [20,60,120])for(const a of [-1.3,-.785,-.29,.25,.785,1.3]){
+ for(const hz of [20,30,60,120])for(const yaw of [0,1.1,-2.9,Math.PI]){
   const view=firstPerson();
-  view.turn(2.9);
-  for(let i=0;i<hz;i++){
-   const input={x:Math.sin(a),z:-Math.cos(a)};
-   view.steer(input,false,state,1/hz);
-   near(input.x,Math.sin(2.9+a));near(input.z,-Math.cos(2.9+a));
-   near(input.bearing,Math.PI-view.yaw)
+  view.turn(yaw);
+  for(const [x,z] of [[-1,0],[1,0],[-.6,-.8],[.8,-.6],[.7,.3],[-.18,.005],[0,-1],[0,0]]){
+   for(let i=0;i<hz*3;i++){
+    const input={x,z};
+    view.steer(input,false,state,1/hz);
+    near(view.yaw,yaw);near(input.bearing,Math.PI-yaw);
+    const [side,forward]=view.relative(input.x,input.z);
+    near(side,x);near(forward,z)
+   }
   }
-  assert.ok(Math.cos(view.yaw-2.9-a)>.99999);
-  view.steer({x:0,z:0},false,state,1/hz);
-  const next={x:0,z:-1};
-  view.steer(next,false,state,1/hz);
-  near(next.x,Math.sin(view.yaw));near(next.z,-Math.cos(view.yaw))
  }
 });
 
-test('sideways fire keeps the same alien in the sights and does not bend the run',()=>{
+test('a long sidestep stays lateral in the simulation, even after a reversal',()=>{
+ for(const sign of [-1,1]){
+  const view=firstPerson(),world=createWorld(),p=world.state.player;
+  const start=p.z;
+  for(const side of [sign,-sign]){
+   const x0=p.x;
+   for(let i=0;i<180;i++){
+    const input={x:side*.16,z:0};
+    view.steer(input,false,world.state,1/60);
+    world.advance(1/60,input);
+    near(p.z,start);near(view.yaw,0)
+   }
+   assert.ok((p.x-x0)*side>3)
+  }
+ }
+});
+
+test('tracking a live alien keeps a held strafe sideways relative to the sights',()=>{
  const view=firstPerson(),world=createWorld(),{state}=world,p=state.player;
  const [target,other]=state.aliens;
  state.aliens=[target,other];
@@ -116,7 +131,8 @@ test('sideways fire keeps the same alien in the sights and does not bend the run
   const input={x:1,z:0,fire:true};
   view.steer(input,false,state,1/60);
   assert.equal(input.target,target);
-  near(input.x,1);near(input.z,0);
+  const [side,forward]=view.relative(input.x,input.z);
+  near(side,1);near(forward,0);
   world.advance(1/60,input);
   assert.ok(state.shots.filter(s=>s.friend).every(s=>s.target===target))
  }
@@ -147,31 +163,38 @@ test('manual aim overrides automatic tracking and never spins toward an enemy be
  assert.deepEqual(chase,{x:1,z:-1,fire:true})
 });
 
-test('turns ease in, stay speed limited and stop on release across frame rates',()=>{
- const state=createWorld().state;
- for(const hz of [20,30,60,120]){
-  const view=firstPerson(),dt=1/hz;
-  for(let i=0;i<hz/2;i++){
+test('losing a target or releasing fire freezes the heading without a delayed turn',()=>{
+ for(const lost of ['release','defeated','out of range']){
+  const {state}=createWorld(),view=firstPerson(),p=state.player;
+  const enemy={x:p.x+4,y:p.y,z:p.z-6,hp:2};
+  state.aliens=[enemy];
+  for(let i=0;i<6;i++){
    const before=view.yaw;
-   view.steer({x:1,z:0},false,state,dt);
-   const speed=(view.yaw-before)/dt;
-   assert.ok(speed>=0&&speed<=2.45);
-   if(!i)assert.ok(speed<1.1)
+   view.steer({x:-1,z:0,fire:true},false,state,1/60);
+   assert.ok(view.yaw>before&&view.yaw-before<=2.9/60)
   }
-  assert.ok(view.yaw>1.06&&view.yaw<1.12);
-  const atRelease=view.yaw;
-  for(let i=0;i<hz;i++)view.steer({x:0,z:0},false,state,dt);
-  near(view.yaw,atRelease)
+  const heading=view.yaw;
+  if(lost==='defeated')enemy.hp=0;
+  if(lost==='out of range')enemy.z-=30;
+  for(let i=0;i<150;i++){
+   const input={x:-1,z:0,fire:lost!=='release'};
+   view.steer(input,false,state,1/60);
+   near(view.yaw,heading);
+   const [side,forward]=view.relative(input.x,input.z);
+   near(side,-1);near(forward,0)
+  }
  }
 });
 
-test('reversing a sustained turn smoothly changes camera direction',()=>{
- const view=firstPerson(),state=createWorld().state;
- const step=x=>view.steer({x,z:0},false,state,1/60);
- for(let i=0;i<12;i++)step(1);
- const before=view.yaw;
- step(-1);
- assert.ok(view.yaw>before&&view.yaw-before<.04);
- for(let i=0;i<10;i++)step(-1);
- assert.ok(view.yaw<before)
+test('manual turns during a sidestep take effect immediately and never spring back',()=>{
+ const view=firstPerson(),{state}=createWorld();
+ for(let i=0;i<240;i++){
+  if(i===30)view.drag(200,0,400,800);
+  if(i===80)view.look(-Math.PI);
+  const input={x:1,z:0};
+  view.steer(input,false,state,1/60);
+  near(view.yaw,i<30?0:i<80?Math.PI/2:-Math.PI/2);
+  const [side,forward]=view.relative(input.x,input.z);
+  near(side,1);near(forward,0)
+ }
 });
