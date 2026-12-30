@@ -1,4 +1,5 @@
 import {createWorld,clamp,flightTarget} from './world.js';
+import {createView} from './view.js';
 import {createRenderer} from './render.js';
 import {createCampaign} from './campaign.js';
 import {stages} from './stages.js';
@@ -15,9 +16,9 @@ import {createStudio} from './studio.js';
 import {notes,frequency} from './tones.js';
 const $=id=>document.getElementById(id);
 const {sin,min,max,PI}=Math;
-const campaign=createCampaign();
+const campaign=createCampaign(),view=createView();
 const stageLabel=i=>'Level '+(i+1)+' · '+notes[i]+' · '+stages[i].name;
-let lastNote=-1,bladeTip=false,justEarned=false;
+let lastNote=-1,bladeTip=false,justEarned=false,introducing=false;
 let mode='home',display,studioFrame,finish=0,tipTime=0,last=0,armorTip=0;
 const heroName=()=>document.body.dataset.hero==='scarlett'?'Scarlett':'EVO';
 const noteName=()=>notes[state.stage];
@@ -48,14 +49,33 @@ const rescue=createRescue();
 const touch=()=>document.body.classList.contains('touch');
 let lefty=false;
 try{lefty=localStorage.getItem('skybreak-lefty')==='yes'}catch{}
+function introLabel(){
+ return view.first?lookHint():heroName()==='Scarlett'?'Scarlett & Charlie · '+noteName():chapter()
+}
 function applyLayout(){
  document.body.classList.toggle('lefty',lefty);
  $('lefty').setAttribute('aria-checked',String(lefty));
- $('moveKeys').textContent=lefty?'Arrows':'WASD';
- const move=$('details').querySelector('[data-move]');
- if(move)move.textContent=movementLabel()
+ $('moveKeys').textContent=lefty?'IJKL':'WASD';
+ const action=view.first?'Switch to third person':'Switch to first person';
+ $('camera').setAttribute('aria-label',action);
+ $('camera').title=action+' (V)';
+ document.body.dataset.view=view.first?'first':'third';
+ $('firstPerson').setAttribute('aria-pressed',String(view.first));
+ $('thirdPerson').setAttribute('aria-pressed',String(!view.first));
+ const instructions=$('details').querySelector('[data-controls]');
+ if(instructions)instructions.innerHTML=controlText();
+ if(introducing)$('chapter').textContent=introLabel();
 }
-const movementLabel=()=>touch()?(lefty?'right stick':'left stick'):(lefty?'arrow keys or IJKL':'WASD or arrow keys');
+function switchView(first){
+ if(view.first===first||(mode==='play'&&state.done))return;
+ view.toggle();
+ applyLayout();
+ if(mode==='play')$('view').focus({preventScroll:true})
+}
+$('camera').onclick=()=>switchView(!view.first);
+$('firstPerson').onclick=()=>switchView(true);
+$('thirdPerson').onclick=()=>switchView(false);
+const lookHint=()=>touch()?'Drag on the '+(lefty?'left':'right')+' to look around':'Drag to look around · V to switch view';
 $('lefty').onclick=()=>{
  clear();lefty=!lefty;applyLayout();
  try{localStorage.setItem('skybreak-lefty',lefty?'yes':'no')}catch{}
@@ -226,7 +246,16 @@ function move(e){
  if(!owners.has(e.pointerId))return;
  cancelBlur();
  if(e.pointerType==='mouse'&&!e.buttons){release(e);return}
- flick(owners.get(e.pointerId),e);
+ const owner=owners.get(e.pointerId);
+ if(owner.look){
+  const dx=e.clientX-owner.x,dy=e.clientY-owner.y;
+  if(!owner.dragged&&Math.hypot(dx,dy)<5)return;
+  blasts.delete(e.pointerId);
+  owner.dragged=true;owner.x=e.clientX;owner.y=e.clientY;
+  if(view.first&&!state.player.jetpack)view.drag(dx,dy,innerWidth,innerHeight);
+  return
+ }
+ flick(owner,e);
  if(stick?.id!==e.pointerId)return;
  ({x,z}=steer(stick,e,innerWidth,innerHeight));
  knob.style.transform='translate('+x*stick.travel+'px,'+z*stick.travel+'px)'
@@ -249,6 +278,9 @@ function press(e){
   stick=startStick(id,$('stick').getBoundingClientRect(),e,node===$('stick'),finger);
   $('stick').classList.add('active');
   move(e)
+ }else if(node===$('view')&&view.first&&!state.player.jetpack){
+  Object.assign(owners.get(id),{look:true,x:e.clientX,y:e.clientY,fireAt:performance.now()+230});
+  if(!finger)blasts.add(id)
  }else if(node===$('jump')){
   jump=true;jumps.add(id);node.classList.add('down')
  }else{
@@ -263,6 +295,7 @@ function release(e){
  if(!owner)return;
  if(e.type==='lostpointercapture'&&e.target!==owner.node)return;
  if(e.type==='pointerup')flick(owner,e);
+ if(owner.look&&!owner.dragged&&!owner.held&&(e.type==='pointerup'||e.type==='touchend'))fire=true;
  if(owner.swipe&&!owner.swung&&!owner.held&&(e.type==='pointerup'||e.type==='touchend'))fire=true;
  owners.delete(id);
  const cancelled=e.type==='pointercancel'||e.type==='touchcancel';
@@ -308,6 +341,7 @@ window.addEventListener('keydown',e=>{
   return
  }
  if(mode==='home'&&$('shade').hidden&&e.code==='Enter'&&e.target===document.body&&!e.repeat){$('launch').click();return}
+ if(mode==='play'&&e.code==='KeyV'){e.preventDefault();if(!e.repeat)switchView(!view.first);return}
  if(mode==='play'&&e.code==='KeyQ'){e.preventDefault();if(!e.repeat)queueSuper();return}
  if(mode==='play'&&e.code==='KeyE'){
   e.preventDefault();if(!e.repeat&&state.player.slash<.15)slash=-state.player.slashDir;return
@@ -321,7 +355,7 @@ window.addEventListener('keyup',e=>keys.delete(e.code));
 // Browser chrome can briefly take focus during a long drag. Never simulate
 // a pause-button press for that. Pause immediately on a real app switch.
 function interrupt(){
- if(mode==='play'||mode==='pause'||mode==='tune')rescue.save(state);
+ if(mode==='play'||mode==='pause'||mode==='tune')rescue.save(state,view);
  if(mode==='tune')pause(true,false)
  clear();pause();music.pause();setThrust(0);stopChord()
 }
@@ -398,6 +432,7 @@ function hud(){
  $('hint').style.opacity=state.time<tipTime?1:0;
  if($('skyCount').textContent!==''+state.passed)$('skyCount').textContent=state.passed;
  map.setTransform(1,0,0,1,135,135);map.clearRect(-135,-135,270,270);
+ if(view.first&&!p.jetpack)map.rotate(-view.yaw);
  radar(map,p,s);
  for(let i=0;i<12;i++){
   const angle=i*PI/6+PI/2;
@@ -436,10 +471,15 @@ function hud(){
  }
  map.translate(s*p.x,s*p.z);
  }
- map.rotate(-p.angle);disk(0,0,12,'#113767');
+ map.rotate(view.first?-(PI-(p.jetpack?0:view.yaw)):-p.angle);
+ if(view.first){
+  map.beginPath();map.moveTo(0,0);map.arc(0,0,45,PI/2-.67,PI/2+.67);map.closePath();
+  map.fillStyle='#9effff60';map.fill()
+ }
+ disk(0,0,12,'#113767');
  map.beginPath();map.moveTo(0,17);map.lineTo(-10,-10);map.lineTo(0,-6);map.lineTo(10,-10);map.closePath();map.strokeStyle='#061c56';map.lineWidth=4;map.stroke();map.fillStyle='#fff';map.fill();
 }
-function hint(message,duration,chapter=''){$('chapter').textContent=chapter;$('tip').textContent=message;tipTime=state.time+duration}
+function hint(message,duration,chapter=''){introducing=false;$('chapter').textContent=chapter;$('tip').textContent=message;tipTime=state.time+duration}
 function setMode(next){
  clear();stopPitch();mode=next;document.body.dataset.mode=mode;
  $('tuner').hidden=mode!=='tune';$('gameui').inert=mode==='tune';
@@ -451,14 +491,20 @@ function setMode(next){
 function modal(tag,title,detail,label,action,restart=false){
  $('keyInfo').hidden=$('inspect').hidden=mode!=='home'&&mode!=='pause';
  $('dialog').classList.remove('artifact','award');
+ $('dialog').classList.toggle('options',mode==='pause'||mode==='home');
  $('proceed').disabled=false;
  $('back').hidden=false;$('back').onclick=home;
- $('lefty').hidden=mode!=='home'&&mode!=='pause';
+ $('perspective').hidden=$('lefty').hidden=mode!=='home'&&mode!=='pause';
  $('kicker').textContent=tag;$('headline').textContent=title;$('details').innerHTML=detail;
  $('proceed').textContent=label;$('proceed').onclick=action;$('restart').hidden=!restart;
  $('tools').inert=true;$('home').inert=true;$('shade').hidden=false;$('proceed').focus({preventScroll:true})
 }
-const controls=()=>'<p>Move with the <b data-move>'+movementLabel()+'</b>. '+(touch()?'Tap the <b>arrows</b> to jump or boost. Hold <b>⚡</b> to fire. Swipe from <b>⚡</b> to swing your sword.':'Press <b>Space</b> to jump or boost. Hold <b>F</b> to fire. Drag or press <b>E</b> to swing your sword.')+'</p>';
+function controlText(){
+ const ground=view.first&&(mode==='home'||!state.player.jetpack);
+ if(touch())return 'Move with the <b>'+(lefty?'right':'left')+' stick</b>. '+(ground?lookHint()+'. ':'')+'Tap the <b>arrows</b> to jump or boost. Hold <b>⚡</b> to fire. Swipe from <b>⚡</b> to swing your sword.';
+ return 'Move with <b>'+(lefty?'IJKL':'WASD')+'</b>. '+(ground?'Drag or use <b>← →</b> to turn. ':'')+'Press <b>Space</b> to jump or boost. Hold <b>F</b> to fire. Press <b>E</b> to swing your sword and <b>V</b> to switch view.'
+}
+const controls=()=>'<p data-controls>'+controlText()+'</p>';
 const battle=()=>'<p>Each alien plays a note. Beat <b>5</b> to charge your armor. '+(touch()?'Tap <b>Super Blast</b>':'Press <b>Q</b> for <b>Super Blast</b>')+' when you’re ready.</p>';
 const mission='<p>Collect <b>8 gold rings</b> for takeoff. Fly through <b>6 blue rings</b> and tune the note at the final gold ring. Each note lights a symbol on the sword.</p>';
 const showTuner=createTuner($('tuner'),{
@@ -509,11 +555,11 @@ function play(index=campaign.next){
  if(!display||!campaign.playable(index))return;
  rescue.forget();
  const changed=state.stage!==index;
- setLevel(index);world.reset(index);
+ setLevel(index);world.reset(index);view.reset();
  if(changed)radar=createRadar();
  display.reset();bladeTip=campaign.earned>0;justEarned=false;
  armorTip=finish=nextChime=0;music.currentTime=0;setMode('play');expand();
- hint(index===0?'Grab a gold ring for your jetpack!':'Collect 8 gold rings for takeoff.',4,heroName()==='Scarlett'?'Scarlett & Charlie · '+noteName():chapter());
+ hint(index===0?'Grab a gold ring for your jetpack!':'Collect 8 gold rings for takeoff.',4,introLabel());introducing=true;
  hud();display.draw(0);last=performance.now()
 }
 function pause(reopen=false,welcome=reopen){
@@ -623,8 +669,8 @@ function viewArtifact(key,fromHome=false){
   $('circle').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{playPitch(i);choose(i)});
   choose(selected)
  }else modal('',heroName()+'’s sword',swordMarkup()+'<p id="swordClue"></p><p><b>'+campaign.earned+'/12</b> symbols lit'+(campaign.earned===12?'':' · Tune '+notes[campaign.earned]+' next')+'</p>','Turn over',()=>{reverse=!reverse;showFace()});
- $('keyInfo').hidden=$('inspect').hidden=$('lefty').hidden=true;
- $('dialog').classList.add('artifact');
+ $('keyInfo').hidden=$('inspect').hidden=$('perspective').hidden=$('lefty').hidden=true;
+ $('dialog').classList.remove('options');$('dialog').classList.add('artifact');
  $('back').onclick=goBack;
  if(!key)showFace()
 }
@@ -641,8 +687,11 @@ function loop(now){
    const owner=owners.get(id);
    if(!owner.swung&&now>=owner.fireAt)owner.held=fire=true
   }
-  const input={x:x+down('KeyD','ArrowRight','KeyL')-down('KeyA','ArrowLeft','KeyJ'),z:z+down('KeyS','ArrowDown','KeyK')-down('KeyW','ArrowUp','KeyI'),fire:fire||keys.has('KeyF')||(!lefty&&keys.has('KeyK')),jump};
+  const turn=view.first&&!state.player.jetpack;
+  if(turn)view.turn((keys.has('ArrowRight')-keys.has('ArrowLeft'))*dt*2.34);
+  const input={x:x+down('KeyD',turn?null:'ArrowRight','KeyL')-down('KeyA',turn?null:'ArrowLeft','KeyJ'),z:z+down('KeyS','ArrowDown','KeyK')-down('KeyW','ArrowUp','KeyI'),fire:fire||keys.has('KeyF')||(!lefty&&keys.has('KeyK')),jump};
   const n=max(1,Math.ceil(dt*60));
+  view.steer(input,state.player.jetpack);
   input.super=superQueued;
   for(let i=0;i<n;i++){
    const swing=state.player.slash;
@@ -668,9 +717,9 @@ try{
  const saved=rescue.stage();
  const initial=campaign.playable(saved)?saved:campaign.next;
  if(initial){setLevel(initial);world.reset(initial);radar=createRadar()}
- display=createRenderer($('view'),state,campaign);
+ display=createRenderer($('view'),state,campaign,view);
  studioFrame=createStudio(display,setMode,campaign);
- if(rescue.restore(state)){
+ if(rescue.restore(state,view)){
   display.reset(true);hud();pause(true)
  }
  display.draw(0);

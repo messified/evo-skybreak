@@ -258,7 +258,7 @@ function constellations(){
 export function createSky(scene,camera){
   const uniforms={
     ice:{value:giant()},cotton:{value:clouds()},ratio:{value:camera.aspect},
-    slope:{value:0},drift:{value:0},px:{value:0},brush:{value:atmosphereNoise()},
+    heading:{value:0},slope:{value:0},drift:{value:0},px:{value:0},brush:{value:atmosphereNoise()},
     bank:{value:0},lift:{value:0},zoom:{value:1},
     zenith:{value:new T.Color()},middle:{value:new T.Color()},horizon:{value:new T.Color()},
     sea:{value:new T.Color()},puffs:{value:new T.Color()},sunlight:{value:new T.Color()},
@@ -306,7 +306,7 @@ export function createSky(scene,camera){
       }`,
     fragmentShader:`
       uniform sampler2D ice,cotton,brush,stars;
-      uniform float ratio,slope,drift,px,bank,lift,zoom;
+      uniform float ratio,heading,slope,drift,px,bank,lift,zoom;
       uniform vec3 zenith,middle,horizon,sea,puffs,sunlight,vaporLight,planetLight,night;
       uniform vec4 orbit;
       uniform vec2 tilt;
@@ -343,7 +343,8 @@ export function createSky(scene,camera){
         vec2 xy=(v-.5)*vec2(ratio,1.)*zoom;
         xy+=bank*vec2(xy.y,-xy.x);
         float y=xy.y+.5+slope;
-        float x=xy.x+px;
+        // Both cloud banks tile at the yaw seam. Keep one planet per orbit.
+        float x=xy.x+px+heading*4.8;
         vec3 blue=mix(zenith,middle,smoothstep(-.10,.18,y));
         vec3 sky=mix(blue,horizon,smoothstep(.08,.41,y));
         sky=mix(sky,sea,smoothstep(.47,1.10,y));
@@ -351,7 +352,7 @@ export function createSky(scene,camera){
         float wisp=smoothstep(.535,.78,vapor.r*.74+vapor.g*.26);
         sky=mix(sky,vaporLight,.21*wisp);
         if(night.x>0.&&y<.24)sky+=starlight(vec2(x,y));
-        vec2 q=vec2(x-(orbit.x+.036*lift)*ratio,y-orbit.y);
+        vec2 q=vec2(mod(x-(orbit.x+.036*lift)*ratio+2.4,4.8)-2.4,y-orbit.y);
         q=mat2(tilt.x,tilt.y,-tilt.y,tilt.x)*q*orbit.z;
         vec2 uvPlanet=vec2(.5+q.x/.88,.5-q.y/.462);
         vec4 world=texture2D(ice,clamp(uvPlanet,0.,1.));
@@ -363,14 +364,14 @@ export function createSky(scene,camera){
         vec2 grain=texture2D(brush,weather*4.7-drift*.57).gr-.5;
         vec2 warp=gust*.061+grain*.014;
         vec2 cloudUV=vec2(xy.x*.48+.5+drift*1.8+px*2.,1.065-y+lift*.026);
-        vec4 cloud=texture2D(cotton,cloudUV+warp);
-        vec4 farCloud=texture2D(cotton,(cloudUV-.5)*1.44+vec2(.11,.28)-warp*.42);
+        vec4 cloud=texture2D(cotton,cloudUV+warp+vec2(2.*heading,0.));
+        vec4 farCloud=texture2D(cotton,(cloudUV-.5)*1.44+vec2(.11+3.*heading,.28)-warp*.42);
         sky=mix(sky,farCloud.rgb*puffs,.5*farCloud.a);
         float a=cloud.a*(1.-smoothstep(.56,1.1,y))*.94;
         vec3 tint=cloud.rgb*(1.+.16*gust.y+.11*grain.y);
         sky=mix(sky,tint*puffs,a);
         // Warm, directional light above the right shoulder of the island.
-        vec2 sun=vec2(.52-x,y+.16);
+        vec2 sun=vec2(mod(.52-x+2.4,4.8)-2.4,y+.16);
         float soft=1./(1.+dot(sun,sun)*11.);
         float shaft=texture2D(brush,vec2(sun.x/max(.1,sun.y)*.17,.29+drift)).g;
         sky+=sunlight*soft*(.32+.19*shaft);
@@ -383,11 +384,12 @@ export function createSky(scene,camera){
   plane.renderOrder=-5000
   plane.name='Aurora and the cloud sea'
   scene.add(plane)
-  return (time,p,reduced=false,stage=0)=>{
+  return (time,p,reduced=false,stage=0,yaw=null)=>{
     if(current!==stage)changeSky(stage)
     uniforms.ratio.value=camera.aspect
     uniforms.px.value=.0011*camera.position.x
-    uniforms.slope.value=T.MathUtils.clamp((-.48-camera.rotation.x)*.52,-.13,.056)
+    uniforms.heading.value=(yaw??0)/(2*Math.PI)
+    uniforms.slope.value=yaw!=null?-.18-camera.rotation.x*.53:T.MathUtils.clamp((-.48-camera.rotation.x)*.52,-.13,.056)
     uniforms.drift.value=reduced?0:.00074*time
     uniforms.lift.value=T.MathUtils.smoothstep(camera.position.y,8,27)
     uniforms.bank.value=reduced?0:camera.rotation.z

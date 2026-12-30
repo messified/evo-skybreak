@@ -54,11 +54,11 @@ export function createRescue(getStorage=()=>window.localStorage){
  function forget(){
   try{getStorage().removeItem(key)}catch{}
  }
- function save(state){
+ function save(state,view){
   try{
    const run=snapshot(state);
    if(!run)return false;
-   getStorage().setItem(key,JSON.stringify({savedAt:Date.now(),run}));
+   getStorage().setItem(key,JSON.stringify({savedAt:Date.now(),run,yaw:view?.yaw,pitch:view?.pitch}));
    return true;
   }catch{return false}
  }
@@ -66,7 +66,7 @@ export function createRescue(getStorage=()=>window.localStorage){
   try{
    const raw=getStorage().getItem(key);
    if(!raw)return null;
-   const {savedAt,run:data}=JSON.parse(raw);
+   const {savedAt,run:data,yaw,pitch}=JSON.parse(raw);
    const age=Date.now()-savedAt;
    if(Number.isFinite(savedAt)&&age>=0&&age<lifetime){
     // The original island and flight now form stage zero. Its old pad
@@ -76,7 +76,10 @@ export function createRescue(getStorage=()=>window.localStorage){
      data.tuning=data.tuning===12?1:0
     }
     const run=snapshot(data);
-    if(run)return run
+    if(run){
+     if(range(yaw,-Math.PI,Math.PI)&&range(pitch,-1,1))run.camera={yaw,pitch};
+     return run
+    }
    }
   }catch{}
   forget();return null
@@ -84,9 +87,13 @@ export function createRescue(getStorage=()=>window.localStorage){
  function stage(){
   return read()?.stage??null
  }
- function restore(state){
+ function restore(state,view){
   const run=read();
   if(!run||run.stage!==state.stage)return false;
+  if(view&&run.camera){
+   view.reset();
+   view.turn(run.camera.yaw,run.camera.pitch-view.pitch)
+  }
   // Preserve the object identities already held by the renderer.
   const {time,level,kills,points,passed,tuned,tuning,player,pickups,aliens}=run;
   Object.assign(state,{time,level,kills,points,passed,tuned,tuning,done:'',shock:null});

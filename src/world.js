@@ -143,11 +143,12 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
    p.slash=.42;p.slashDir=input.slashDir<0?-1:1;
    // Lock one bearing at draw time so hitting the first alien can't
    // spin the blade around toward a second target behind the player.
-   p.slashAngle=p.jetpack?p.angle:hypot(input.x,input.z)>.1?atan2(input.x,input.z):Math.PI;
+   p.slashAngle=input.bearing??(p.jetpack?p.angle:hypot(input.x,input.z)>.1?atan2(input.x,input.z):Math.PI);
    let nearest=reach;
    for(const e of state.aliens){
     if(!e.hp||Math.abs(e.y-p.y)>2.65)continue;
     const d=dist(e,p);
+    if(input.bearing!=null&&facing(p,e,input.bearing)<.55*d)continue;
     if(d<=nearest){nearest=d;p.slashTarget=e;p.slashAngle=atan2(e.x-p.x,e.z-p.z)}
    }
    onEvent('slash',p)
@@ -192,8 +193,9 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
   }
   if(wave.age>=.95)state.shock=null
  }
- function fire(from,target,friend){
-  const a=target?atan2(target.x-from.x,target.z-from.z):from.angle;
+ function facing(p,e,a){return (e.x-p.x)*sin(a)+(e.z-p.z)*cos(a)}
+ function fire(from,target,friend,bearing=from.angle){
+  const a=target?atan2(target.x-from.x,target.z-from.z):bearing;
   const v=friend?23:5.4;
   const y=from.y+1.17, vx=v*sin(a),vz=v*cos(a);
   const vy=target?(target.y+1.13-y)*v/max(dist(from,target),.8):0;
@@ -260,10 +262,19 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
   }
   advanceBlade(p,input);
   let nearest=null,near=p.jetpack?18:14;
-  for (const e of state.aliens) if(e.hp>0&&(!p.jetpack||e.z<p.z+2)&&dist(e,p)<near){nearest=e;near=dist(e,p)}
+  // Prefer a target in front of the sights. Keep the original automatic
+  // defense against flankers if there is no one ahead.
+  let best=Infinity;
+  for(const e of state.aliens){
+   if(!e.hp||(p.jetpack&&e.z>=p.z+2))continue;
+   const d=dist(e,p);
+   if(d>=near)continue;
+   const score=input.bearing==null?d:d+(facing(p,e,input.bearing)<.55*d?near:0);
+   if(score<best){nearest=e;best=score}
+  }
   if(input.fire&&p.cool<=0&&p.surge<.4){
    p.period=p.power?.225:.39;p.cool=p.period;
-   fire(p,nearest,true)
+   fire(p,nearest,true,input.bearing)
   }
   if(p.slash>.14){
    p.angle=easeDir(p.angle,p.slashAngle,1-Math.exp(-dt*30));

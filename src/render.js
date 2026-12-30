@@ -36,7 +36,7 @@ function texture(type){
   g.fill()}
  return new T.CanvasTexture(c)
 }
-export function createRenderer(canvas,state,campaign){
+export function createRenderer(canvas,state,campaign,view){
  const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'});
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.15,380);
  const lens=createLens(renderer,cam);
@@ -184,7 +184,7 @@ export function createRenderer(canvas,state,campaign){
  const parts=[],transfers=[],mat=new T.Object3D(),tint=new T.Color();
  // Feed each fallen guard's energy back to EVO, curving toward the
  // suit even if he takes off or changes direction during the transfer.
- function drawTransfers(p,t){
+ function drawTransfers(p,t,first){
   for(let i=transfers.length-1;i>=0;i--){
    const a=transfers[i],age=t-a.time;
    if(age>.6){transfers.splice(i,1);continue}
@@ -193,6 +193,7 @@ export function createRenderer(canvas,state,campaign){
     if(u<=0||u>=1)continue;
     const f=u*u*(3-2*u),arc=sin(PI*f);
     mat.position.set(a.x+(p.x-a.x)*f+arc*a.side,a.y+(p.y-a.y)*f+1.1+arc*1.65,a.z+(p.z-a.z)*f);
+    if(first&&dist(mat.position,p)<1.45)continue;
     mat.scale.setScalar((1-j/13)*.18);mat.rotation.set(t*6,j,t*3);mat.updateMatrix();
     spark.setMatrixAt(spark.count,mat.matrix);spark.setColorAt(spark.count++,tint.setHex(j<2?0xffffff:j<6?0xffda45:0x37edff))
    }
@@ -229,7 +230,7 @@ export function createRenderer(canvas,state,campaign){
   target.classList.toggle('sky',p.jetpack&&!next?.aerial);
   if(!next||(p.jetpack&&p.flight<.96)){target.hidden=true;return}
   point.set(next.x,next.y,next.z).project(cam);
-  if(point.z<1&&Math.abs(point.x)<.91&&point.y>-.83&&point.y<.8){
+  if(point.z>=-1&&point.z<1&&Math.abs(point.x)<.91&&point.y>-.83&&point.y<.8){
    target.hidden=true;
    if(state.jetpack.active&&point.y<.52){
     point.set(next.x,next.y+1.45,next.z).project(cam);
@@ -239,11 +240,14 @@ export function createRenderer(canvas,state,campaign){
    return
   }
   let x=next.x-p.x,z=next.z-p.z;
+  if(view.first&&!p.jetpack)[x,z]=view.relative(x,z);
   const s=min((width*.41)/Math.abs(x||.001),(H*.31)/Math.abs(z||.001));
   target.hidden=false;target.style.transform='translate('+(width*.5+s*x-21)+'px,'+(H*.54+s*z-21)+'px) rotate('+Math.atan2(z,x)+'rad)'
  }
  function draw(dt){
   elapsed+=dt;const t=elapsed,p=state.player,win=state.done==='won';
+  const first=view.first&&!win;
+  if(p.jetpack)view.flightPitch(state,dt);
   // Only reduce internal pixel count after sustained slow frames. HUD and
   // touch targets retain their native resolution on older tablets.
   if(dt>0&&elapsed>1.6&&quality>.7){
@@ -279,8 +283,8 @@ export function createRenderer(canvas,state,campaign){
   }
   prop.root.visible=!p.equipped;
   if(prop.root.visible){
-   const first=state.pickups[0];
-   prop.root.position.set(first.x,first.y+.145*sin(t*3),first.z);
+   const starter=state.pickups[0];
+   prop.root.position.set(starter.x,starter.y+.145*sin(t*3),starter.z);
    prop.root.rotation.set(-.24,PI+.42*sin(t*2),.07*cos(t*3));prop.update(t,.14);
   }
   pad.visible=!p.jetpack||p.flight<1.5;
@@ -302,9 +306,9 @@ export function createRenderer(canvas,state,campaign){
   hero.update(t,pose);
   if(angel){
    wings.update(t,pose);
-   const side=cam.aspect<.96&&!document.body.classList.contains('lefty')?-1:1;
+   const side=(first||cam.aspect<.96)&&!document.body.classList.contains('lefty')?-1:1;
    const leader=win?{...p,x:hero.root.position.x,y:hero.root.position.y,z:hero.root.position.z,vx:0,vz:0}:p;
-   const pet=follower.step(t,dt,leader,cheer,reduced.matches,side);
+   const pet=follower.step(t,dt,leader,cheer,reduced.matches,side,first?{yaw:view.yaw,aspect:cam.aspect}:null);
    cat.root.position.set(pet.x,pet.y+pet.lift,pet.z);
    cat.root.rotation.y=pet.angle;
    cat.update(t,{dt,move:pet.move,flight:pet.flight,victory:cheer,reduced:reduced.matches});
@@ -318,7 +322,7 @@ export function createRenderer(canvas,state,campaign){
   castShadow(p,quality);
   ringMat.uniforms.time.value=reduced.matches?0:t;
   slipstream(t,dt,state,reduced.matches);detail.draw(dt,t,p,reduced.matches);
-  shield(t,p,win,reduced.matches);
+  shield(t,p,win||first,reduced.matches);
   for(let i=0;i<aliens.length;i++){
    const e=state.aliens[i],o=aliens[i];o.shade.visible=e.hp>0&&!e.flying;o.root.visible=e.dead<1;
    if(e.dead>=1)continue;
@@ -326,7 +330,7 @@ export function createRenderer(canvas,state,campaign){
   }
   for(let i=0;i<rings.length;i++){
    const r=state.pickups[i],o=rings[i];
-   if(r.taken&&!r.aerial&&o.caught>=0&&t-o.caught<.245){
+   if(!first&&r.taken&&!r.aerial&&o.caught>=0&&t-o.caught<.245){
     const k=clamp((t-o.caught)/.245),pull=1-(1-k)**2;
     o.root.visible=true;o.sh.visible=false;
     o.root.position.set(r.x+(p.x-r.x)*pull,r.y+(p.y+1.18-r.y)*pull+.56*sin(PI*k),r.z+(p.z-r.z)*pull);
@@ -345,19 +349,25 @@ export function createRenderer(canvas,state,campaign){
   while(shotPool.length<state.shots.length)shotPool.push(addShot());
   for(let i=0;i<shotPool.length;i++){
    const s=state.done?null:state.shots[i],o=shotPool[i];o.body.visible=o.light.visible=!!s;if(!s)continue;
+   // Grow a shot into view beyond the gauntlets. The trail extends
+   // behind the projectile and would otherwise pass through the lens.
+   const size=first?clamp((dist(s,p)-.6)/2.8):1;
+   if(!size){o.body.visible=o.light.visible=false;continue}
+   o.light.scale.setScalar(1.5*size);
    const c=s.strong?2:s.friend?1:0;
    o.light.material=haloMats[c];o.body.position.set(s.x,s.y,s.z);o.light.position.copy(o.body.position);
-   o.trail.material=o.shell.material=materials[c];o.body.scale.setScalar(s.strong?1.65:s.friend?1.02:1.34);
+   o.trail.material=o.shell.material=materials[c];o.body.scale.setScalar(size*(s.strong?1.65:s.friend?1.02:1.34));
    o.body.lookAt(s.x+s.vx,s.y+s.vy,s.z+s.vz)
   }
   spark.count=0;
   for(let i=parts.length-1;i>=0;i--){
    const v=parts[i];v.life-=dt*v.decay;if(v.life<=0){parts.splice(i,1);continue}
    v.x+=dt*v.vx;v.y+=v.vy*dt;v.z+=dt*v.vz;v.vy-=dt*12;
+   if(first&&dist(v,p)<1.25)continue;
    mat.position.set(v.x,v.y,v.z);mat.rotation.set(v.y,t*6,v.x);mat.scale.setScalar(v.life*v.size);mat.scale.y*=1.8;mat.updateMatrix();
    spark.setMatrixAt(spark.count,mat.matrix);spark.setColorAt(spark.count++,tint.setHex(v.color))
   }
-  drawTransfers(p,t);
+  drawTransfers(p,t,first);
   spark.instanceMatrix.needsUpdate=true;if(spark.instanceColor)spark.instanceColor.needsUpdate=true;
   const scale=cam.aspect<.92?1.07:1;
   shake=reduced.matches?0:shake*Math.exp(-10*dt);
@@ -374,33 +384,40 @@ export function createRenderer(canvas,state,campaign){
   const high=takeoff*(1-finish);
   const rush=motion*live*clamp((p.boost>0?.82:0)+p.surge*.84+max(0,p.vy)*.035);
   boostFov+=(rush*6+motion*run*1.7-boostFov)*smooth;
-  const wantedFov=(cam.aspect<1?59:52)+boostFov;
+  const wantedFov=(first?clamp(90-19*(cam.aspect-.5),70,93):cam.aspect<1?59:52)+boostFov;
   if(Math.abs(wantedFov-cam.fov)>.01){cam.fov=wantedFov;cam.updateProjectionMatrix()}
-  const dip=motion*(.14*sin(p.land*PI)+.018*run*cos(2*p.stride)*(1-takeoff));
-  const orbit=motion*(reveal*(.67+.8*sin(PI*reveal))-sin(PI*finish)*1.46);
-  cam.position.set(at.x+sin(t*139)*shake+orbit-pan*motion*.46,
-   at.y+(6.35-3.79*zoom-1.91*high+look*.58*(1-high))*scale+cos(t*124)*shake-dip,
-   at.z+(9.45-4.6*zoom-.82*high+.42*run)*scale);
-  cam.lookAt(at.x+pan*(.68+.32*high),at.y+1.51-.29*zoom,at.z-(3.45+1.55*high-look*3.22)*(1-zoom));
-  cam.rotateZ(roll);
-  if(win){
-   const k=reduced.matches?1:T.MathUtils.smoothstep(outro,.06,.73);
-   const distance=cam.aspect<.95?15:12.4;
-   cam.position.lerp(point.set(end.x+motion*.63*sin(outro*1.28),end.y+1.3,end.z-6+distance-finish*.87),k);
-   cam.lookAt(end.x,end.y+.32-.43*finish,end.z-6);
+  if(first){
+   const step=motion*run*(p.air?0:1);
+   const eye=1.57-.11*takeoff+.024*step*cos(2*p.stride)-.073*motion*sin(p.land*PI);
+   cam.position.set(x,p.y+eye+.22*shake*cos(t*124),z);
+   cam.rotation.set(view.pitch,-view.yaw,p.jetpack?roll*.58:.004*step*sin(p.stride),'YXZ')
+  }else{
+   const dip=motion*(.14*sin(p.land*PI)+.018*run*cos(2*p.stride)*(1-takeoff));
+   const orbit=motion*(reveal*(.67+.8*sin(PI*reveal))-sin(PI*finish)*1.46);
+   cam.position.set(at.x+sin(t*139)*shake+orbit-pan*motion*.46,
+    at.y+(6.35-3.79*zoom-1.91*high+look*.58*(1-high))*scale+cos(t*124)*shake-dip,
+    at.z+(9.45-4.6*zoom-.82*high+.42*run)*scale);
+   cam.lookAt(at.x+pan*(.68+.32*high),at.y+1.51-.29*zoom,at.z-(3.45+1.55*high-look*3.22)*(1-zoom));
+   cam.rotateZ(roll);
+   if(win){
+    const k=reduced.matches?1:T.MathUtils.smoothstep(outro,.06,.73);
+    const distance=cam.aspect<.95?15:12.4;
+    cam.position.lerp(point.set(end.x+motion*.63*sin(outro*1.28),end.y+1.3,end.z-6+distance-finish*.87),k);
+    cam.lookAt(end.x,end.y+.32-.43*finish,end.z-6);
+   }
   }
-  const strike=sword.closeUp(cam,p,!!state.done,reduced.matches);
+  const strike=sword.closeUp(cam,p,!!state.done,reduced.matches,first,t);
   if(angel){
-   cat.root.visible=strike<.35;
+   cat.root.visible=strike<.35&&(!first||cat.root.position.distanceTo(cam.position)>1.2);
    if(!cat.root.visible)catShade.visible=false
   }
   cam.updateMatrixWorld();
   finalKey(final?outro:0,reduced.matches);
   universe(t,p.jetpack&&p.z< -49?campaign.earned:-1,final?T.MathUtils.smoothstep(outro,.9,2.24):0,reduced.matches);
   course(t,reduced.matches);lighthouse(t,state,0);shockwave(t,state,reduced.matches);
-  skies(t,p,reduced.matches,terrain);vista(t,p,reduced.matches);ground(t,p,reduced.matches);direct(p);
+  skies(t,p,reduced.matches,terrain,first?view.yaw:null);vista(t,p,reduced.matches);ground(t,p,reduced.matches);direct(p);
   if(strike>.48)target.hidden=true;
-  lens.draw(scene,cam.position.distanceTo(point.set(x,p.y+1,z)),clamp(boostFov/6+1.6*strike*(1-strike)),high,impact*motion)
+  lens.draw(scene,first?1:cam.position.distanceTo(point.set(x,p.y+1,z)),clamp(boostFov/6+1.6*strike*(1-strike)),high,impact*motion)
  }
  // Render an enlarged view of the actual sword on demand. Reuse the
  // game's WebGL context so phones don't need a second graphics buffer.
