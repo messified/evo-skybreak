@@ -32,3 +32,18 @@ test('Free drag starts neutral, ignores jitter, and holds full speed at a diagon
  assert.ok(Math.abs(diagonal.x+diagonal.z)<.001);
  assert.ok(Math.abs(1-Math.hypot(diagonal.x,diagonal.z))<.001)
 })
+
+test('first-person long drags retain diagonal input on an arc and still reverse quickly',()=>{
+ for(const sign of [-1,1])for(const fixed of [true,false]){
+  const s=startStick(1,{x:140,y:180,width:120,height:120},at(200,240),fixed,true);
+  const move=(x,z)=>steer(s,at(200+sign*x,240+z),400,600,true);
+  move(0,-130);
+  for(let i=1;i<=16;i++){
+   const angle=i*Math.PI/32,r=130-i*2;
+   const v=move(r*Math.sin(angle),-r*Math.cos(angle));
+   assert.ok(Math.abs(v.x-sign*Math.sin(angle))<1e-6);
+   assert.ok(Math.abs(v.z+Math.cos(angle))<1e-6)
+  }
+  assert.ok(sign*move(98-s.radius*1.8,0).x<-.55)
+ }
+});

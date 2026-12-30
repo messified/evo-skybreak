@@ -35,7 +35,7 @@ Pick a color for **Armor**, **Hair**, **Glow**, **Glasses** or **Skin**. The mul
 
 ## Controls
 
-Play starts in **first person**. Drag on the side opposite the movement stick to look around. Forward follows your gaze, and the map turns with you. In flight the camera lines up with the course and follows the climb. The victory shot pulls back to show your hero.
+Play starts in **first person**. Push the stick at any angle to run and turn together. Hold a diagonal for a straight diagonal run. While you hold fire, the camera follows a nearby alien ahead so you can dodge and keep shooting. Drag on the side opposite the stick to aim manually. Release the stick and push forward to run where you’re looking. In flight the camera lines up with the course and follows the climb. The victory shot pulls back to show your hero.
 
 Tap the camera icon or press **V** to switch between first person and the original third-person chase view without restarting. You can also choose either view in **How to play** or **Pause**. Each browser remembers the choice for that game address.
 

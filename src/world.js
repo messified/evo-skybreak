@@ -272,6 +272,8 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
    const score=input.bearing==null?d:d+(facing(p,e,input.bearing)<.55*d?near:0);
    if(score<best){nearest=e;best=score}
   }
+  // Use the same live target as the camera, including during a strafe.
+  if(input.target?.hp>0&&!p.jetpack&&dist(input.target,p)<near)nearest=input.target;
   if(input.fire&&p.cool<=0&&p.surge<.4){
    p.period=p.power?.225:.39;p.cool=p.period;
    fire(p,nearest,true,input.bearing)

@@ -85,3 +85,63 @@ test('an untargeted shot can aim due south with bearing zero',()=>{
  near(state.shots[0].vx,0);
  assert.ok(state.shots[0].vz>0)
 });
+
+test('a held diagonal stays straight as the view turns to face it at different frame rates',()=>{
+ const state=createWorld().state;
+ for(const hz of [20,60,120])for(const a of [-1.3,-.785,-.29,.25,.785,1.3]){
+  const view=createView(memory());
+  view.turn(2.9);
+  for(let i=0;i<hz;i++){
+   const input={x:Math.sin(a),z:-Math.cos(a)};
+   view.steer(input,false,state,1/hz);
+   near(input.x,Math.sin(2.9+a));near(input.z,-Math.cos(2.9+a));
+   near(input.bearing,Math.PI-view.yaw)
+  }
+  assert.ok(Math.cos(view.yaw-2.9-a)>.99999);
+  view.steer({x:0,z:0},false,state,1/hz);
+  const next={x:0,z:-1};
+  view.steer(next,false,state,1/hz);
+  near(next.x,Math.sin(view.yaw));near(next.z,-Math.cos(view.yaw))
+ }
+});
+
+test('sideways fire keeps the same alien in the sights and does not bend the run',()=>{
+ const view=createView(memory()),world=createWorld(),{state}=world,p=state.player;
+ const [target,other]=state.aliens;
+ state.aliens=[target,other];
+ Object.assign(target,{x:0,z:p.z-10,y:p.y,ox:0,oz:p.z-10});
+ Object.assign(other,{x:4,z:p.z-5,y:p.y,ox:4,oz:p.z-5});
+ for(let i=0;i<28;i++){
+  const input={x:1,z:0,fire:true};
+  view.steer(input,false,state,1/60);
+  assert.equal(input.target,target);
+  near(input.x,1);near(input.z,0);
+  world.advance(1/60,input);
+  assert.ok(state.shots.filter(s=>s.friend).every(s=>s.target===target))
+ }
+ assert.ok(Math.abs(view.yaw-Math.atan2(target.x-p.x,p.z-target.z))<.06);
+ target.hp=0;
+ const next={x:1,z:0,fire:true};
+ view.steer(next,false,state,1/60);
+ assert.notEqual(next.target,target)
+});
+
+test('manual aim overrides automatic tracking and never spins toward an enemy behind',()=>{
+ const view=createView(memory()),state=createWorld().state,p=state.player;
+ state.aliens=[{x:p.x,y:p.y,z:p.z+5,hp:2}];
+ view.steer({x:0,z:-1,fire:true},false,state,.05);
+ near(view.yaw,0);
+ view.drag(40,-12,400,800);
+ const {yaw,pitch}=view;
+ state.aliens[0].z=p.z-5;
+ for(let i=0;i<60;i++){
+  const input={x:1,z:-1,fire:true};
+  view.steer(input,false,state,1/60,true);
+  near(view.yaw,yaw);near(view.pitch,pitch);
+  assert.equal(input.target,undefined)
+ }
+ view.toggle();
+ const chase={x:1,z:-1,fire:true};
+ view.steer(chase,false,state,.05);
+ assert.deepEqual(chase,{x:1,z:-1,fire:true})
+});

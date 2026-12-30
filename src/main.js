@@ -75,7 +75,7 @@ function switchView(first){
 $('camera').onclick=()=>switchView(!view.first);
 $('firstPerson').onclick=()=>switchView(true);
 $('thirdPerson').onclick=()=>switchView(false);
-const lookHint=()=>touch()?'Drag on the '+(lefty?'left':'right')+' to look around':'Drag to look around · V to switch view';
+const lookHint=()=>touch()?'Steer to aim · Hold ⚡ to track':'Drag to look around · V to switch view';
 $('lefty').onclick=()=>{
  clear();lefty=!lefty;applyLayout();
  try{localStorage.setItem('skybreak-lefty',lefty?'yes':'no')}catch{}
@@ -217,7 +217,7 @@ let blurTimer=0;
 function cancelBlur(){
  if(blurTimer){clearTimeout(blurTimer);blurTimer=0}
 }
-let stick=null,x=0,z=0,jump=false,fire=false,superQueued=false;
+let stick=null,looking=null,x=0,z=0,jump=false,fire=false,superQueued=false;
 let slash=0;
 function flick(owner,e){
  if(!owner?.swipe)return;
@@ -236,7 +236,7 @@ function rest(){
 function clear(){
  cancelBlur();
  for(const [id,{node}] of owners)if(node.hasPointerCapture(id))node.releasePointerCapture(id);
- owners.clear();
+ owners.clear();looking=null;view.release();
  slash=0;
  rest();keys.clear();blasts.clear();jumps.clear();jump=fire=superQueued=false;
  state.player.jumpBuffer=0;
@@ -251,13 +251,14 @@ function move(e){
   const dx=e.clientX-owner.x,dy=e.clientY-owner.y;
   if(!owner.dragged&&Math.hypot(dx,dy)<5)return;
   blasts.delete(e.pointerId);
+  looking=e.pointerId;
   owner.dragged=true;owner.x=e.clientX;owner.y=e.clientY;
   if(view.first&&!state.player.jetpack)view.drag(dx,dy,innerWidth,innerHeight);
   return
  }
  flick(owner,e);
  if(stick?.id!==e.pointerId)return;
- ({x,z}=steer(stick,e,innerWidth,innerHeight));
+ ({x,z}=steer(stick,e,innerWidth,innerHeight,view.first&&!state.player.jetpack));
  knob.style.transform='translate('+x*stick.travel+'px,'+z*stick.travel+'px)'
 }
 function press(e){
@@ -298,6 +299,7 @@ function release(e){
  if(owner.look&&!owner.dragged&&!owner.held&&(e.type==='pointerup'||e.type==='touchend'))fire=true;
  if(owner.swipe&&!owner.swung&&!owner.held&&(e.type==='pointerup'||e.type==='touchend'))fire=true;
  owners.delete(id);
+ if(looking===id)looking=null;
  const cancelled=e.type==='pointercancel'||e.type==='touchcancel';
  if(stick?.id===id)rest();
  if(jumps.delete(id)&&!jumps.size){
@@ -501,7 +503,7 @@ function modal(tag,title,detail,label,action,restart=false){
 }
 function controlText(){
  const ground=view.first&&(mode==='home'||!state.player.jetpack);
- if(touch())return 'Move with the <b>'+(lefty?'right':'left')+' stick</b>. '+(ground?lookHint()+'. ':'')+'Tap the <b>arrows</b> to jump or boost. Hold <b>⚡</b> to fire. Swipe from <b>⚡</b> to swing your sword.';
+ if(touch())return 'Move with the <b>'+(lefty?'right':'left')+' stick</b>. '+(ground?'Drag on the '+(lefty?'left':'right')+' to look around. ':'')+'Tap the <b>arrows</b> to jump or boost. Hold <b>⚡</b> to fire. Swipe from <b>⚡</b> to swing your sword.';
  return 'Move with <b>'+(lefty?'IJKL':'WASD')+'</b>. '+(ground?'Drag or use <b>← →</b> to turn. ':'')+'Press <b>Space</b> to jump or boost. Hold <b>F</b> to fire. Press <b>E</b> to swing your sword and <b>V</b> to switch view.'
 }
 const controls=()=>'<p data-controls>'+controlText()+'</p>';
@@ -688,10 +690,11 @@ function loop(now){
    if(!owner.swung&&now>=owner.fireAt)owner.held=fire=true
   }
   const turn=view.first&&!state.player.jetpack;
-  if(turn)view.turn((keys.has('ArrowRight')-keys.has('ArrowLeft'))*dt*2.34);
+  const rotate=keys.has('ArrowRight')-keys.has('ArrowLeft');
+  if(turn&&rotate)view.look(rotate*dt*2.34);
   const input={x:x+down('KeyD',turn?null:'ArrowRight','KeyL')-down('KeyA',turn?null:'ArrowLeft','KeyJ'),z:z+down('KeyS','ArrowDown','KeyK')-down('KeyW','ArrowUp','KeyI'),fire:fire||keys.has('KeyF')||(!lefty&&keys.has('KeyK')),jump};
   const n=max(1,Math.ceil(dt*60));
-  view.steer(input,state.player.jetpack);
+  view.steer(input,state.player.jetpack,state,dt,looking!==null);
   input.super=superQueued;
   for(let i=0;i<n;i++){
    const swing=state.player.slash;
