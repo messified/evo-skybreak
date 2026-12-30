@@ -1,8 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {startStick,steer} from '../src/thumb.js';
+import {startStick,steer,aim} from '../src/thumb.js';
 
 const at=(clientX,clientY)=>({clientX,clientY});
+test('look stick ignores jitter, eases into turns and returns to a fixed center',()=>{
+ const stick=startStick(5,{x:100,y:200,width:120,height:120},at(160,260),true,true);
+ const sample=(x,y=0)=>aim(stick,at(160+x,260+y));
+ assert.equal(sample(3,2).x,0);
+ assert.ok(sample(12).x>0&&sample(12).x<sample(23).x&&sample(23).x<.5);
+ const diagonal=sample(300,-400);
+ assert.ok(Math.abs(diagonal.x-.6)<1e-8&&Math.abs(diagonal.y+.8)<1e-8);
+ assert.equal(sample(-200).x,-1);
+ assert.deepEqual(sample(0),{x:0,y:0})
+});
+
 for(const [w,h,pad] of [[393,665,118],[844,390,120],[1194,834,184]]){
  for(const side of [-1,1]){
   test('Both-axis overdrag, quick reversal and neutral at '+w+'px, side '+side,()=>{

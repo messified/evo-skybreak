@@ -7,7 +7,7 @@ import {modes,alienPitch} from './modes.js';
 import {rate,renderStrum} from './strum.js';
 import {launchCost,jumpCost,setLevel} from './layout.js';
 import {createRadar} from './radar.js';
-import {startStick,steer} from './thumb.js';
+import {startStick,steer,aim} from './thumb.js';
 import {startSwipe,trackSwipe} from './swipe.js';
 import {createRescue} from './rescue.js';
 import {createTuner} from './tuning.js';
@@ -37,7 +37,9 @@ const world=createWorld((kind,origin)=>{
  if(kind==='jumpready')hint('Jet jump unlocked! '+(touch()?'Tap the arrows.':'Press Space.'),2.2);
  if(kind==='power')hint('Shield up! Faster blasts!',1.6);
  if(kind==='ready')hint('Jetpack charged! Run to the blue pad.',3.1,chapter());
- if(kind==='jetpack')hint('Fly through six blue rings to reach '+noteName()+'!',3.1,chapter());
+ if(kind==='jetpack'){
+  restLook();hint('Fly through six blue rings to reach '+noteName()+'!',3.1,chapter())
+ }
  if(kind==='gate'&&state.passed===state.gates.length)hint('Fly through gold to tune '+noteName()+'!',Infinity,chapter());
  if(kind==='hurt'&&!state.player.jetpack&&!state.jetpack.active)hint(touch()?'Swipe from ⚡ to swing your sword!':'Press E for a sword strike!',2.2);
  if(kind==='charged')hint(touch()?'Tap Super Blast when you’re ready!':'Press Q to unleash Super Blast!',2.45,'Armor charged');
@@ -70,14 +72,17 @@ function applyLayout(){
 }
 function switchView(first){
  if(view.first===first||(mode==='play'&&state.done))return;
- view.toggle();
+ restLook();view.toggle();
  applyLayout();
- if(mode==='play')$('view').focus({preventScroll:true})
+ if(mode==='play'){
+  if(first&&touch()&&!state.player.jetpack&&state.time>=tipTime)hint(lookHint(),3);
+  $('view').focus({preventScroll:true})
+ }
 }
 $('camera').onclick=()=>switchView(!view.first);
 $('firstPerson').onclick=()=>switchView(true);
 $('thirdPerson').onclick=()=>switchView(false);
-const lookHint=()=>touch()?'Drag on the '+(lefty?'left':'right')+' to look':'Drag to look around · V to switch view';
+const lookHint=()=>touch()?(lefty?'Left':'Right')+' stick · Aim to auto-fire':'Drag to look around · V to switch view';
 $('lefty').onclick=()=>{
  clear();lefty=!lefty;applyLayout();
  try{localStorage.setItem('skybreak-lefty',lefty?'yes':'no')}catch{}
@@ -219,7 +224,7 @@ let blurTimer=0;
 function cancelBlur(){
  if(blurTimer){clearTimeout(blurTimer);blurTimer=0}
 }
-let stick=null,looking=null,x=0,z=0,jump=false,fire=false,superQueued=false;
+let stick=null,head=null,looking=null,x=0,z=0,jump=false,fire=false,superQueued=false;
 let slash=0;
 function flick(owner,e){
  if(!owner?.swipe)return;
@@ -235,12 +240,18 @@ $('super').onclick=e=>{if(e.detail===0)queueSuper();$('super').blur()};
 function rest(){
  x=z=0;stick=null;knob.style.transform='';$('stick').classList.remove('active')
 }
+function restLook(){
+ head=null;
+ $('sight').classList.remove('locked');
+ $('lookStick').firstElementChild.style.transform='';
+ $('lookStick').classList.remove('active')
+}
 function clear(){
  cancelBlur();
  for(const [id,{node}] of owners)if(node.hasPointerCapture(id))node.releasePointerCapture(id);
  owners.clear();looking=null;view.release();
  slash=0;
- rest();keys.clear();blasts.clear();jumps.clear();jump=fire=superQueued=false;
+ rest();restLook();keys.clear();blasts.clear();jumps.clear();jump=fire=superQueued=false;
  state.player.jumpBuffer=0;
  for(const id of ['attack','jump'])$(id).classList.remove('down')
 }
@@ -249,13 +260,18 @@ function move(e){
  cancelBlur();
  if(e.pointerType==='mouse'&&!e.buttons){release(e);return}
  const owner=owners.get(e.pointerId);
+ if(head?.id===e.pointerId){
+  Object.assign(head,aim(head,e));
+  owner.node.firstElementChild.style.transform='translate('+head.x*head.travel+'px,'+head.y*head.travel+'px)';
+  return
+ }
  if(owner.look){
   const dx=e.clientX-owner.x,dy=e.clientY-owner.y;
   if(!owner.dragged&&Math.hypot(dx,dy)<5)return;
   blasts.delete(e.pointerId);
   looking=e.pointerId;
   owner.dragged=true;owner.x=e.clientX;owner.y=e.clientY;
-  if(view.first&&!state.player.jetpack)view.drag(dx,dy,innerWidth,innerHeight);
+  if(!head&&view.first&&!state.player.jetpack)view.drag(dx,dy,innerWidth,innerHeight);
   return
  }
  flick(owner,e);
@@ -276,7 +292,12 @@ function press(e){
  owners.set(id,{node,finger});
  try{node.setPointerCapture(id)}catch{}
  if(node===$('super')){queueSuper();return}
- if(steering){
+ if(node===$('lookStick')){
+  if(head||!view.first||state.player.jetpack)return;
+  head=startStick(id,node.getBoundingClientRect(),e,true,finger);
+  node.classList.add('active');
+  move(e)
+ }else if(steering){
   if(stick)return;
   stick=startStick(id,$('stick').getBoundingClientRect(),e,node===$('stick'),finger);
   $('stick').classList.add('active');
@@ -304,6 +325,7 @@ function release(e){
  if(looking===id)looking=null;
  const cancelled=e.type==='pointercancel'||e.type==='touchcancel';
  if(stick?.id===id)rest();
+ if(head?.id===id)restLook();
  if(jumps.delete(id)&&!jumps.size){
   $('jump').classList.remove('down');
   if(cancelled){jump=false;state.player.jumpBuffer=0}
@@ -314,7 +336,7 @@ function release(e){
  }
  if(cancelled&&owner.node===$('super'))superQueued=false
 }
-for(const id of ['view','stick','attack','jump','super'])$(id).addEventListener('pointerdown',press);
+for(const id of ['view','stick','lookStick','attack','jump','super'])$(id).addEventListener('pointerdown',press);
 window.addEventListener('pointermove',move,true);
 for(const action of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(action,release,true);
 
@@ -505,7 +527,11 @@ function modal(tag,title,detail,label,action,restart=false){
 }
 function controlText(){
  const ground=view.first&&(mode==='home'||!state.player.jetpack);
- if(touch())return 'Move with the <b>'+(lefty?'right':'left')+' stick</b>. '+(ground?'Drag on the '+(lefty?'left':'right')+' to look. ':'')+'Tap the <b>arrows</b> to jump or boost. Hold <b>⚡</b> to '+(ground?'track and fire':'fire')+'. Swipe from <b>⚡</b> to swing your sword.';
+ if(touch()){
+  const move='Move with the <b>'+(lefty?'right':'left')+' stick</b>. ';
+  const aim=ground?'Aim with the <b>'+(lefty?'left':'right')+' stick</b>. Keep your thumb on it to fire automatically at aliens in the crosshairs. ':'';
+  return move+aim+'Tap the <b>arrows</b> to jump or boost. Hold <b>⚡</b> to fire. Swipe from <b>⚡</b> to swing your sword.'
+ }
  return 'Move with <b>'+(lefty?'IJKL':'WASD')+'</b>. '+(ground?'Drag or use <b>← →</b> to turn. ':'')+'Press <b>Space</b> to jump or boost. Hold <b>F</b> to fire. Press <b>E</b> to swing your sword and <b>V</b> to switch view.'
 }
 const controls=()=>'<p data-controls>'+controlText()+'</p>';
@@ -693,10 +719,15 @@ function loop(now){
   }
   const turn=view.first&&!state.player.jetpack;
   const rotate=keys.has('ArrowRight')-keys.has('ArrowLeft');
-  if(turn&&rotate)view.look(rotate*dt*1.88);
+  if(turn&&head)view.lookStick(head,dt);
+  else if(turn&&rotate)view.look(rotate*dt*1.88);
   const input={x:x+down('KeyD',turn?null:'ArrowRight','KeyL')-down('KeyA',turn?null:'ArrowLeft','KeyJ'),z:z+down('KeyS','ArrowDown','KeyK')-down('KeyW','ArrowUp','KeyI'),fire:fire||keys.has('KeyF')||(!lefty&&keys.has('KeyK')),jump};
   const n=max(1,Math.ceil(dt*60));
-  view.steer(input,state.player.jetpack,state,dt,looking!==null);
+  view.steer(input,state.player.jetpack,state,dt,head!==null||looking!==null);
+  // Resolve auto-fire after steering so it can never pull the camera.
+  const target=head&&!input.fire&&!slash&&!superQueued&&!blasts.size?view.inSights(state):null;
+  $('sight').classList.toggle('locked',!!target);
+  if(target){input.target=target;input.fire=true;input.auto=true}
   input.super=superQueued;
   for(let i=0;i<n;i++){
    const swing=state.player.slash;

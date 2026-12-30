@@ -37,22 +37,26 @@ Pick a color for **Armor**, **Hair**, **Glow**, **Glasses** or **Skin**. The mul
 
 Play starts in **third person**. Tap **First person** in the top corner or press **V** to play through your hero’s eyes.
 
-In first person, the stick moves you relative to the screen. Hold left or right to sidestep, or push diagonally to move forward and sideways together. Drag on the opposite side to turn while moving. Hold fire to track a nearby alien ahead. When you stop firing, the camera keeps its heading. In flight the camera lines up with the course and follows the climb. The victory shot pulls back to show your hero.
+In first person, use **Move** to run or sidestep and **Look** to turn or look up and down. Hold Move forward to run where you look. Ease Look toward the center to slow your turn. Release it to keep your heading.
+
+**Two-thumb firing** works on the island. Keep your thumb on Look and aim at a nearby alien. The crosshairs turn gold and the blaster fires automatically. Rest your thumb in the center to hold your aim. Look away or lift your thumb to stop firing. You can still hold ⚡ to fire manually or swipe from it to swing your sword.
+
+In flight the camera lines up with the course and follows the climb. The victory shot pulls back to show your hero.
 
 Tap **Third person** or press **V** again to switch back without restarting. You can also choose either view in **How to play** or **Pause**. Your choice stays active between levels. Returning to the title screen or reloading the game starts you in third person again.
 
 | Action | Keyboard or mouse | Touch |
 | --- | --- | --- |
 | Move or steer | WASD | Drag the left stick |
-| Look around in first person on the island | Drag or turn with ← and → | Drag on the right side |
+| Look around in first person on the island | Drag or turn with ← and → | Use the right stick or drag on open space on the right |
 | Switch camera | V | Tap **First person** or **Third person** |
 | Jump on the island or boost in flight | Space | Tap the double arrow |
-| Blast nearby aliens | Hold F or the mouse button | Hold the lightning bolt |
+| Blast nearby aliens | Hold F or the mouse button | Aim with Look or hold ⚡ |
 | Swing the sword | Press E | Swipe from ⚡ |
 | Fire a charged Super Blast | Press Q | Tap **Super Blast** |
 | Pause | Escape or P | Tap pause |
 
-Choose **Left-handed controls** in **How to play** or **Pause** to move the stick to the right and the action buttons to the left. This also enables IJKL for movement. Space and F still work. The browser saves your preference for the current game address.
+Choose **Left-handed controls** in **How to play** or **Pause** to put Move on the right and Look, fire and jump on the left. This also enables IJKL for movement. Space and F still work. The browser saves your preference for the current game address.
 
 On a touchscreen, start on the stick or drag on open space on its side of the screen. A short push reaches full speed. Slide past the stick and pull your thumb back a little to reverse. Your other thumb can hold fire or tap jump while you steer.
 

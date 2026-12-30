@@ -2,6 +2,7 @@ import {rings,enemies,obstacles,spawn,height,jetpad,flightHeight,skyCourse,launc
 import {notes} from './tones.js';
 const {hypot,min,max,sin,cos,atan2}=Math;
 export const clamp=(x,a=0,b=1)=>max(a,min(x,b));
+export const groundRange=14;
 export const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 const easeDir=(a,b,k)=>a+atan2(sin(b-a),cos(b-a))*k;
 export function constrain(body,r){
@@ -262,7 +263,7 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
    }
   }
   advanceBlade(p,input);
-  let nearest=null,near=p.jetpack?18:14;
+  let nearest=null,near=p.jetpack?18:groundRange;
   // Prefer a target in front of the sights. Keep the original automatic
   // defense against flankers if there is no one ahead.
   let best=Infinity;
@@ -274,8 +275,11 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
    if(score<best){nearest=e;best=score}
   }
   // Use the same live target as the camera, including during a strafe.
-  if(input.target?.hp>0&&!p.jetpack&&dist(input.target,p)<near)nearest=input.target;
-  if(input.fire&&p.cool<=0&&p.surge<.4){
+  const validTarget=input.target?.hp>0&&!p.jetpack&&dist(input.target,p)<near;
+  if(validTarget)nearest=input.target;
+  // A shot queued before a physics step must not retarget a flanker
+  // if the alien under the crosshairs has died or moved out of range.
+  if(input.fire&&(!input.auto||validTarget)&&p.cool<=0&&p.surge<.4){
    p.period=p.power?.225:.39;p.cool=p.period;
    fire(p,nearest,true,input.bearing)
   }

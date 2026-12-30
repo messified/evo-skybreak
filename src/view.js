@@ -1,4 +1,4 @@
-import {clamp,flightTarget} from './world.js';
+import {clamp,flightTarget,groundRange} from './world.js';
 
 const {sin,cos,PI,atan2,min,max,hypot,exp}=Math;
 const wrap=a=>atan2(sin(a),cos(a));
@@ -24,6 +24,18 @@ export function createView(){
   turn(angle,tilt);
   manual=.45;focus=null
  }
+ // Holding the stick keeps turning even when no pointer events arrive.
+ // Ease in over the first few frames and stop on the release frame.
+ function lookStick(stick,dt){
+  if(!first||!stick)return;
+  const {x,y}=stick;
+  if(!x&&!y){stick.age=0;return}
+  const t=stick.age??0;
+  stick.age=t+dt;
+  const ramp=.065;
+  const elapsed=dt-ramp*exp(-t/ramp)*(1-exp(-dt/ramp));
+  look(x*1.88*elapsed,-y*.98*elapsed)
+ }
  function drag(dx,dy,width,height){
   const sensitivity=.8*PI/min(width*.8,height*1.24,840);
   look(dx*sensitivity,-dy*sensitivity*.55)
@@ -46,7 +58,7 @@ export function createView(){
   for(const e of state.aliens){
    if(!e.hp)continue;
    const dx=e.x-p.x,dz=e.z-p.z,d=hypot(dx,dz);
-   if(d<1.25||d>=14)continue;
+   if(d<1.25||d>=groundRange)continue;
    const off=Math.abs(wrap(atan2(dx,-dz)-yaw));
    // Keep the current target through small side steps. Moving the stick
    // alone must never select a new target or turn us toward a flanker.
@@ -56,6 +68,25 @@ export function createView(){
    if(cost<score){score=cost;best=e}
   }
   return best
+ }
+ // Only fire along the player's sight line. Allow a small margin around
+ // the alien for thumb jitter, without rotating the camera toward it.
+ function inSights(state){
+  const p=state.player;
+  if(!first||p.jetpack||p.slash||p.surge>=.4)return null;
+  const c=cos(pitch),s=sin(pitch);
+  let nearest=null,depth=Infinity;
+  for(const e of state.aliens){
+   if(e.hp<=0)continue;
+   const dx=e.x-p.x,dz=e.z-p.z;
+   if(hypot(dx,dz)>=groundRange)continue;
+   const [side,back]=relative(dx,dz),dy=e.y+alienCenter-p.y-eyeHeight;
+   const ahead=dy*s-back*c;
+   if(back>=0||ahead<=0||ahead>=depth)continue;
+   if(hypot(side,dy*c+back*s)>.85+ahead*.055)continue;
+   depth=ahead;nearest=e
+  }
+  return nearest
  }
  function steer(input,airborne,state,dt=0,looking=false){
   if(!first)return;
@@ -92,5 +123,5 @@ export function createView(){
   yaw=0
  }
  return {get first(){return first},get yaw(){return yaw},get pitch(){return pitch},
-  reset,release,toggle,turn,look,drag,steer,relative,flightPitch}
+  reset,release,toggle,turn,look,lookStick,drag,inSights,steer,relative,flightPitch}
 }

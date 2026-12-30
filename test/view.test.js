@@ -46,6 +46,63 @@ test('rightward drags rotate forward, strafing, attack bearings and directions t
  view.reset();near(view.yaw,0)
 });
 
+test('holding Look turns the running direction smoothly and releasing it keeps the heading',()=>{
+ for(const hz of [20,30,60,120]){
+  const view=firstPerson(),stick={x:1,y:0};
+  for(let i=0;i<hz;i++){
+   view.lookStick(stick,1/hz);
+   const forward={x:0,z:-1};
+   view.steer(forward,false,null,1/hz,true);
+   near(forward.x,Math.sin(view.yaw));near(forward.z,-Math.cos(view.yaw))
+  }
+  const heading=view.yaw;
+  near(heading,1.88*(1-.065*(1-Math.exp(-1/.065))));
+  stick.x=0;view.lookStick(stick,.1);
+  assert.equal(stick.age,0);
+  view.steer({x:-1,z:0},false,null,.5);
+  near(view.yaw,heading);
+  view.lookStick({x:0,y:-1},2);near(view.pitch,.63);
+  view.lookStick({x:0,y:1},2);near(view.pitch,-.81);
+  view.toggle();view.lookStick({x:-1,y:-1},.5);
+  near(view.yaw,heading);near(view.pitch,-.81)
+ }
+});
+
+test('auto-fire checks horizontal and vertical aim, range and combat state',()=>{
+ const view=firstPerson(),{state}=createWorld(),p=state.player;
+ const alien=(x,y,z)=>({x:p.x+x,y:p.y+y,z:p.z+z,hp:2});
+ const close=alien(0,0,-5),far=alien(0,0,-11);
+ state.aliens=[alien(0,0,1),alien(3,0,-5),alien(0,3,-5),alien(0,-1,-15),far,close];
+ assert.equal(view.inSights(state),close);
+ close.hp=0;assert.equal(view.inSights(state),far);
+ view.look(0,.55);assert.equal(view.inSights(state),state.aliens[2]);
+ view.reset();view.turn(-.5);assert.equal(view.inSights(state),null);
+ view.reset();
+ for(const key of ['jetpack','slash','surge']){
+  p[key]=1;assert.equal(view.inSights(state),null);p[key]=0
+ }
+ view.toggle();assert.equal(view.inSights(state),null)
+});
+
+test('a two-thumb shot hits the sighted alien and never redirects to a flanker',()=>{
+ for(const lost of [false,true]){
+  const view=firstPerson(),{state,advance}=createWorld(),p=state.player;
+  const [front,side]=state.aliens;
+  Object.assign(front,{x:p.x,y:p.y,z:p.z-6});
+  Object.assign(side,{x:p.x+3,y:p.y,z:p.z});
+  const input={x:1,z:0};
+  view.steer(input,false,state,1/60,true);
+  input.target=view.inSights(state);
+  assert.equal(input.target,front);
+  input.auto=input.fire=true;
+  if(lost)front.hp=0;
+  advance(1/60,input);
+  near(view.yaw,0);
+  if(lost)assert.equal(state.shots.length,0);
+  else assert.equal(state.shots[0].target,front)
+ }
+});
+
 test('pitch stays upright and flight restores course steering even after looking backwards',()=>{
  const view=firstPerson(),{state}=createWorld();
  view.turn(Math.PI,10);assert.ok(view.pitch<Math.PI/2);

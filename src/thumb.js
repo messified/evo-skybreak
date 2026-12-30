@@ -8,6 +8,16 @@ export function startStick(id,rect,point,fixed,touch){
  return {id,cx,cy,x:cx,y:cy,fixed,radius:size*(touch ? .205 : .26),travel:size*.245,limit:size*.51,sliding:false,reach:0,farX:cx,farY:cy};
 }
 
+// The look stick is a rate control with a fixed center. Pulling back
+// from a long reach slows the turn all the way to neutral before reversing.
+export function aim(stick,point){
+ const dx=point.clientX-stick.cx,dy=point.clientY-stick.cy;
+ const d=Math.hypot(dx,dy),reach=stick.travel*1.35;
+ const amount=Math.min(1,Math.max(0,(d/reach-deadZone)/(1-deadZone)));
+ const gain=amount*(.4+.6*amount)/Math.max(1,d);
+ return {x:dx*gain,y:dy*gain}
+}
+
 export function steer(stick,point,width,height,anchored=false){
  const px=Math.max(0,Math.min(width,point.clientX)),py=Math.max(0,Math.min(height,point.clientY));
  const {cx,cy,fixed,radius,limit}=stick;
