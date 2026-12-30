@@ -6,7 +6,7 @@ The sword holds the key to the universe. Visit twelve islands around the circle 
 
 ## Play
 
-Open the public link on a phone, tablet or computer. No account is required. Touch controls appear automatically. This browser remembers completed levels, your best time on each island, sound, camera view and handedness for the current game address.
+Open the public link on a phone, tablet or computer. No account is required. Touch controls appear automatically. This browser remembers completed levels, your best time on each island, sound and handedness for the current game address.
 
 On iPhone or iPad, open the public link in Safari and choose **Share → Add to Home Screen**. Enable **Open as Web App** if shown. Launch EVO from the new icon to play outside the browser sheet. System gestures at the edges of the screen still work.
 
@@ -35,15 +35,17 @@ Pick a color for **Armor**, **Hair**, **Glow**, **Glasses** or **Skin**. The mul
 
 ## Controls
 
-Play starts in **first person**. Push the stick at any angle to run and turn together. Hold a diagonal for a straight diagonal run. While you hold fire, the camera follows a nearby alien ahead so you can dodge and keep shooting. Drag on the side opposite the stick to aim manually. Release the stick and push forward to run where you’re looking. In flight the camera lines up with the course and follows the climb. The victory shot pulls back to show your hero.
+Play starts in **third person**. Tap **First person** in the top corner or press **V** to play through your hero’s eyes.
 
-Tap the camera icon or press **V** to switch between first person and the original third-person chase view without restarting. You can also choose either view in **How to play** or **Pause**. Each browser remembers the choice for that game address.
+In first person, push the stick at any angle to run and turn together. Hold a diagonal for a straight diagonal run. While you hold fire, the camera follows a nearby alien ahead so you can dodge and keep shooting. Drag on the side opposite the stick to aim manually. Release the stick and push forward to run where you’re looking. In flight the camera lines up with the course and follows the climb. The victory shot pulls back to show your hero.
+
+Tap **Third person** or press **V** again to switch back without restarting. You can also choose either view in **How to play** or **Pause**. Your choice stays active between levels. Returning to the title screen or reloading the game starts you in third person again.
 
 | Action | Keyboard or mouse | Touch |
 | --- | --- | --- |
 | Move or steer | WASD | Drag the left stick |
 | Look around in first person on the island | Drag or turn with ← and → | Drag on the right side |
-| Switch camera | V | Tap the camera icon |
+| Switch camera | V | Tap **First person** or **Third person** |
 | Jump on the island or boost in flight | Space | Tap the double arrow |
 | Blast nearby aliens | Hold F or the mouse button | Hold the lightning bolt |
 | Swing the sword | Press E | Swipe from ⚡ |
@@ -56,7 +58,7 @@ On a touchscreen, start on the stick or drag on open space on its side of the sc
 
 ### Sword combat
 
-A quick swipe draws the sword from your hero’s back. In first person the blade sweeps across your view. In third person the camera moves in for a close-up. Swipe either way while steering. A cut can defeat multiple aliens and clear incoming shots. Each defeat charges the same armor as a blast. Reduce Motion disables the third-person camera move and first-person head bob.
+A quick swipe draws the sword from your hero’s back. In first person the blade sweeps across your view. In third person the camera moves closer while keeping your hero in view. Swipe either way while steering. A cut can defeat multiple aliens and clear incoming shots. Each defeat charges the same armor as a blast. Reduce Motion disables the third-person camera move and first-person head bob.
 
 Choose **Sword** in **How to play** or **Pause**. Each note lights one symbol on the blade. Tap a note below the sword to hear it and see its symbol up close, even before you reach that level. **Turn over** reveals twelve star charts. On each one a diamond marks the note and a line points to its perfect fifth, seven semitones clockwise. The last one leads from B back to F♯.
 

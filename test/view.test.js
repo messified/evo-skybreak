@@ -10,23 +10,24 @@ function memory(){
 }
 function near(a,b){assert.ok(Math.abs(a-b)<1e-8,`${a} should be close to ${b}`)}
 
-test('new players start in first person and a view choice survives reloads and restarts',()=>{
- const storage=memory(),view=createView(storage);
- assert.equal(view.first,true);
- view.toggle();view.reset();
- assert.equal(view.first,false);
- assert.equal(createView(storage).first,false);
+function firstPerson(){
+ const view=createView();
  view.toggle();
- assert.equal(createView(storage).first,true);
- const privateView=createView(()=>{throw Error('blocked')});
- assert.equal(privateView.first,true);
- privateView.toggle();
- assert.equal(privateView.first,false)
+ return view
+}
+
+test('each new game opens in third person while a chosen view survives a level change',()=>{
+ const view=createView();
+ assert.equal(view.first,false);
+ view.toggle();view.reset();
+ assert.equal(view.first,true);
+ assert.equal(createView().first,false);
+ view.toggle();assert.equal(view.first,false)
 });
 
 test('rightward drags rotate forward, strafing, attack bearings and directions together',()=>{
- const view=createView(memory());
- view.drag(160,0,400,800);
+ const view=firstPerson();
+ view.drag(200,0,400,800);
  const forward={x:0,z:-1},right={x:1,z:0};
  view.steer(forward,false);view.steer(right,false);
  near(forward.x,1);near(forward.z,0);near(forward.bearing,Math.PI/2);
@@ -46,7 +47,7 @@ test('rightward drags rotate forward, strafing, attack bearings and directions t
 });
 
 test('pitch stays upright and flight restores course steering even after looking backwards',()=>{
- const view=createView(memory()),{state}=createWorld();
+ const view=firstPerson(),{state}=createWorld();
  view.turn(Math.PI,10);assert.ok(view.pitch<Math.PI/2);
  view.turn(0,-20);assert.ok(view.pitch> -Math.PI/2);
  const input={x:0,z:-1};
@@ -57,11 +58,11 @@ test('pitch stays upright and flight restores course steering even after looking
 });
 
 test('an interrupted run restores the direction of the camera independently of the hero',()=>{
- const rescue=createRescue(memory()),view=createView(memory()),world=createWorld();
+ const rescue=createRescue(memory()),view=firstPerson(),world=createWorld();
  world.advance(.016,{x:1,z:0});
  view.turn(-1.08,.32);
  assert.equal(rescue.save(world.state,view),true);
- const restored=createView(memory());
+ const restored=firstPerson();
  assert.equal(rescue.restore(createWorld().state,restored),true);
  near(restored.yaw,view.yaw);near(restored.pitch,view.pitch)
 });
@@ -89,7 +90,7 @@ test('an untargeted shot can aim due south with bearing zero',()=>{
 test('a held diagonal stays straight as the view turns to face it at different frame rates',()=>{
  const state=createWorld().state;
  for(const hz of [20,60,120])for(const a of [-1.3,-.785,-.29,.25,.785,1.3]){
-  const view=createView(memory());
+  const view=firstPerson();
   view.turn(2.9);
   for(let i=0;i<hz;i++){
    const input={x:Math.sin(a),z:-Math.cos(a)};
@@ -106,7 +107,7 @@ test('a held diagonal stays straight as the view turns to face it at different f
 });
 
 test('sideways fire keeps the same alien in the sights and does not bend the run',()=>{
- const view=createView(memory()),world=createWorld(),{state}=world,p=state.player;
+ const view=firstPerson(),world=createWorld(),{state}=world,p=state.player;
  const [target,other]=state.aliens;
  state.aliens=[target,other];
  Object.assign(target,{x:0,z:p.z-10,y:p.y,ox:0,oz:p.z-10});
@@ -127,7 +128,7 @@ test('sideways fire keeps the same alien in the sights and does not bend the run
 });
 
 test('manual aim overrides automatic tracking and never spins toward an enemy behind',()=>{
- const view=createView(memory()),state=createWorld().state,p=state.player;
+ const view=firstPerson(),state=createWorld().state,p=state.player;
  state.aliens=[{x:p.x,y:p.y,z:p.z+5,hp:2}];
  view.steer({x:0,z:-1,fire:true},false,state,.05);
  near(view.yaw,0);
@@ -144,4 +145,33 @@ test('manual aim overrides automatic tracking and never spins toward an enemy be
  const chase={x:1,z:-1,fire:true};
  view.steer(chase,false,state,.05);
  assert.deepEqual(chase,{x:1,z:-1,fire:true})
+});
+
+test('turns ease in, stay speed limited and stop on release across frame rates',()=>{
+ const state=createWorld().state;
+ for(const hz of [20,30,60,120]){
+  const view=firstPerson(),dt=1/hz;
+  for(let i=0;i<hz/2;i++){
+   const before=view.yaw;
+   view.steer({x:1,z:0},false,state,dt);
+   const speed=(view.yaw-before)/dt;
+   assert.ok(speed>=0&&speed<=2.45);
+   if(!i)assert.ok(speed<1.1)
+  }
+  assert.ok(view.yaw>1.06&&view.yaw<1.12);
+  const atRelease=view.yaw;
+  for(let i=0;i<hz;i++)view.steer({x:0,z:0},false,state,dt);
+  near(view.yaw,atRelease)
+ }
+});
+
+test('reversing a sustained turn smoothly changes camera direction',()=>{
+ const view=firstPerson(),state=createWorld().state;
+ const step=x=>view.steer({x,z:0},false,state,1/60);
+ for(let i=0;i<12;i++)step(1);
+ const before=view.yaw;
+ step(-1);
+ assert.ok(view.yaw>before&&view.yaw-before<.04);
+ for(let i=0;i<10;i++)step(-1);
+ assert.ok(view.yaw<before)
 });

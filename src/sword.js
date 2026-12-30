@@ -2,7 +2,7 @@ import * as T from 'three';
 import {createBlade} from './blade.js';
 
 const {sin,cos,PI,min,max}=Math;
-const {smoothstep:smooth,lerp}=T.MathUtils;
+const {smoothstep:smooth}=T.MathUtils;
 const v=(...xyz)=>new T.Vector3(...xyz);
 
 // One curved ribbon follows the cutting edge. The bright, narrow line and
@@ -52,7 +52,7 @@ export function createSword(scene,hero){
  const grip=v(),tip=v(),side=v(),dir=v(),face=v(),basis=new T.Matrix4();
  const down=v(0,-1,0),out=v(0,0,1),wrist=v(0,-145,8);
  const rest=v(),held=v(),q0=new T.Quaternion(),q1=q0.clone(),inv=q0.clone();
- const target=v(),camEye=v(),look=v(),tangent=v(),toward=v();
+ const target=v(),look=v();
  function equip(t,p,win,tuned){
   const age=.42-p.slash,cut=2*smooth(age,.074,.246)-1;
   const draw=win?0:smooth(age,.005,.077)*smooth(p.slash,.005,.118);
@@ -120,40 +120,23 @@ export function createSword(scene,hero){
  }
  function closeUp(cam,p,win,reduced,first=false,t=0){
   const age=.42-p.slash;
-  const push=win||reduced?0:smooth(age,0,.117)*smooth(p.slash,0,.148);
-  const near=push>.9;
-  // Keep both thumbs live throughout. Only the lens and view model change.
-  pov.visible=near;hero.root.visible=!near;
-  edge.visible=viewArc.visible=sleeve.visible=true;
-  guard.visible=false;
-  if(first){
-   hero.root.visible=arc.visible=false;pov.visible=true;
-   pov.position.copy(cam.position);pov.quaternion.copy(cam.quaternion);
-   pov.scale.setScalar(.55);
-   if(!p.slash){
-    edge.visible=viewArc.visible=sleeve.visible=false;
-    guard.visible=true;fists(cam,p,t,reduced);
-    return 0
+  if(!first){
+   // Move in along the chase camera's axis and keep the hero in frame.
+   const push=win||reduced?0:smooth(age,0,.16)*smooth(p.slash,0,.18);
+   if(push){
+    target.set(p.x,p.y+1.1,p.z);
+    cam.getWorldDirection(look).multiplyScalar(10).add(cam.position);
+    cam.position.lerp(target,.39*push);
+    cam.lookAt(look.lerp(target,.8*push))
    }
-  }else{
-   if(!push)return 0;
-   const enemy=p.slashTarget;
-   toward.set(sin(p.slashAngle),0,cos(p.slashAngle));
-   tangent.set(-toward.z,0,toward.x);
-   const d=enemy?max(1.68,(enemy.x-p.x)*toward.x+(enemy.z-p.z)*toward.z):4.5;
-   const height=enemy?T.MathUtils.clamp(enemy.y-p.y,-1.65,1.65):0;
-   camEye.set(p.x,p.y+1.68,p.z).addScaledVector(toward,-.32+.34*push);
-   camEye.addScaledVector(tangent,.12+1.09*sin(push*PI));
-   target.set(p.x,p.y+1.05+height,p.z).addScaledVector(toward,d);
-   cam.getWorldDirection(look).multiplyScalar(10).add(cam.position);
-   cam.position.lerp(camEye,push);
-   cam.lookAt(look.lerp(target,push));
-   cam.rotateZ(.067*p.slashDir*push*cos(PI*smooth(age,.08,.24)));
-   cam.fov=lerp(cam.fov,cam.aspect<.9?84:68,push);
-   cam.updateProjectionMatrix();
-   if(!near)return push;
-   pov.position.copy(cam.position);pov.quaternion.copy(cam.quaternion);
+   return push
   }
+  hero.root.visible=arc.visible=false;pov.visible=true;
+  pov.position.copy(cam.position);pov.quaternion.copy(cam.quaternion);
+  pov.scale.setScalar(.55);
+  edge.visible=viewArc.visible=sleeve.visible=!!p.slash;
+  guard.visible=!p.slash;
+  if(!p.slash){fists(cam,p,t,reduced);return 0}
   const sy=.73*Math.tan(cam.fov*PI/360),sx=min(.72,sy*cam.aspect);
   const pos=viewArc.geometry.attributes.position;
   for(let i=0;i<=22;i++){
@@ -175,8 +158,7 @@ export function createSword(scene,hero){
   glove.position.copy(wrist).multiplyScalar(-1/475).applyQuaternion(glove.quaternion).add(grip);
   sleeve.position.copy(glove.position).addScaledVector(dir,-.34);
   sleeve.quaternion.setFromUnitVectors(down,dir).multiply(q0.setFromAxisAngle(out,PI));
-  pov.scale.setScalar(.55);
-  return first?1:push
+  return 1
  }
  // On the title card the blade is already drawn. Tilt it toward the
  // camera while keeping its flat visible and the hilt in the glove.

@@ -3,25 +3,21 @@ import {clamp,flightTarget} from './world.js';
 const {sin,cos,PI,atan2,min,max,hypot,exp}=Math;
 const wrap=a=>atan2(sin(a),cos(a));
 const eyeHeight=1.57,alienCenter=1.12;
-const setting='skybreak-camera-v1';
 
 // Yaw increases clockwise from north (-Z). Hero animations can face a
 // target or turn toward the audience without ever steering the camera.
-export function createView(storage=()=>window.localStorage){
- let first=true,yaw=0,pitch=-.095;
- try{first=storage().getItem(setting)!=='third'}catch{}
+export function createView(){
+ // First person is an explicit choice for this play session only.
+ let first=false,yaw=0,pitch=-.095,yawSpeed=0;
  let basis=null,focus=null,manual=0,linger=0,freeLook=false,restPitch=pitch;
  function release(){
-  basis=focus=null;manual=linger=0;freeLook=false
+  basis=focus=null;manual=linger=yawSpeed=0;freeLook=false
  }
  function reset(){release();yaw=0;pitch=restPitch=-.095}
- function toggle(){
-  release();first=!first;
-  try{storage().setItem(setting,first?'first':'third')}catch{}
- }
+ function toggle(){release();first=!first}
  function turn(angle,tilt=0){
   if(basis!==null)basis=wrap(basis+angle);
-  yaw=wrap(yaw+angle);
+  yawSpeed=0;yaw=wrap(yaw+angle);
   pitch=restPitch=clamp(pitch+tilt,-.81,.63)
  }
  function look(angle,tilt=0){
@@ -30,8 +26,24 @@ export function createView(storage=()=>window.localStorage){
   manual=.45;freeLook=true;focus=null
  }
  function drag(dx,dy,width,height){
-  const sensitivity=PI/min(width*.8,height*1.24,840);
+  const sensitivity=.8*PI/min(width*.8,height*1.24,840);
   look(dx*sensitivity,-dy*sensitivity*.55)
+ }
+ // Critically damped turns with a bounded angular speed. Carry velocity
+ // through changes in direction, but stop immediately on stick release.
+ function follow(goal,strength,dt){
+  if(!strength&&!focus){yawSpeed=0;return}
+  const frequency=focus?19:12;
+  const limit=focus?2.9:2.45*clamp(strength*1.45);
+  const range=2*limit/frequency;
+  // Re-evaluate the moving limit at the same cadence on slower screens.
+  const steps=max(1,Math.ceil(dt*120)),step=dt/steps,decay=exp(-frequency*step);
+  for(let i=0;i<steps;i++){
+   const error=clamp(wrap(goal-yaw),-range,range);
+   const correction=frequency*error-yawSpeed;
+   yaw=wrap(yaw+error-(error+correction*step)*decay);
+   yawSpeed=(yawSpeed+frequency*correction*step)*decay
+  }
  }
  function track(state,heading){
   const p=state.player;
@@ -77,14 +89,12 @@ export function createView(storage=()=>window.localStorage){
      // Compensate for the distance we travel during the camera easing.
      // Cap the lead at close range so a passing enemy can't whip the view.
      const p=state.player,dx=focus.x-p.x,dz=focus.z-p.z,d=hypot(dx,dz);
-     const lead=min(.085,d*.025);
+     const lead=min(.11,d*.03);
      input.target=focus;
      goal=atan2(dx-p.vx*lead,p.vz*lead-dz);
      tilt=clamp(atan2(focus.y+alienCenter-p.y-eyeHeight,d),-.48,.34)
     }
-    const rate=focus?12:8*clamp(strength*1.45);
-    const amount=wrap(goal-yaw)*(1-exp(-rate*dt));
-    yaw=wrap(yaw+clamp(amount,-3.5*dt,3.5*dt));
+    follow(goal,following?strength:0,dt);
     pitch+=(tilt-pitch)*(1-exp(-dt*(focus?10:5)))
    }
   }

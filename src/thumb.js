@@ -37,7 +37,9 @@ export function steer(stick,point,width,height,anchored=false){
   stick.y=py-dz*radius/distance
  }
  // Steady small involuntary movements and saturate speed at a short reach.
- const f=Math.max(0,Math.min(1,(distance/radius-deadZone)/(1-deadZone)));
+ // Give ground steering more travel without delaying a pullback at the edge.
+ const full=anchored&&!stick.sliding?Math.max(stick.travel,radius):radius;
+ const f=Math.max(0,Math.min(1,(distance-radius*deadZone)/(full-radius*deadZone)));
  const gain=f*(.76+.24*f)/Math.max(1,distance);
  return {x:dx*gain,z:dz*gain}
 }

@@ -56,7 +56,9 @@ function applyLayout(){
  document.body.classList.toggle('lefty',lefty);
  $('lefty').setAttribute('aria-checked',String(lefty));
  $('moveKeys').textContent=lefty?'IJKL':'WASD';
- const action=view.first?'Switch to third person':'Switch to first person';
+ const label=view.first?'Third person':'First person';
+ $('cameraLabel').textContent=label;
+ const action='Switch to '+label.toLowerCase();
  $('camera').setAttribute('aria-label',action);
  $('camera').title=action+' (V)';
  document.body.dataset.view=view.first?'first':'third';
@@ -258,7 +260,7 @@ function move(e){
  }
  flick(owner,e);
  if(stick?.id!==e.pointerId)return;
- ({x,z}=steer(stick,e,innerWidth,innerHeight,view.first&&!state.player.jetpack));
+ ({x,z}=steer(stick,e,innerWidth,innerHeight,!state.player.jetpack));
  knob.style.transform='translate('+x*stick.travel+'px,'+z*stick.travel+'px)'
 }
 function press(e){
@@ -546,7 +548,7 @@ function refreshHome(){
 }
 function home(){
  if(mode!=='home')rescue.forget();
- setMode('home');refreshHome();$('launch').focus({preventScroll:true});
+ setMode('home');switchView(false);refreshHome();$('launch').focus({preventScroll:true});
  if(gameFullscreen){
   gameFullscreen=false;
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
@@ -691,7 +693,7 @@ function loop(now){
   }
   const turn=view.first&&!state.player.jetpack;
   const rotate=keys.has('ArrowRight')-keys.has('ArrowLeft');
-  if(turn&&rotate)view.look(rotate*dt*2.34);
+  if(turn&&rotate)view.look(rotate*dt*1.88);
   const input={x:x+down('KeyD',turn?null:'ArrowRight','KeyL')-down('KeyA',turn?null:'ArrowLeft','KeyJ'),z:z+down('KeyS','ArrowDown','KeyK')-down('KeyW','ArrowUp','KeyI'),fire:fire||keys.has('KeyF')||(!lefty&&keys.has('KeyK')),jump};
   const n=max(1,Math.ceil(dt*60));
   view.steer(input,state.player.jetpack,state,dt,looking!==null);

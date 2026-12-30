@@ -344,3 +344,22 @@ body:not([data-mode=play]) #sight,body[data-cut] #sight{display:none}
  .options #kicker{font-size:12px}
  .options #headline{font-size:24px}
 }
+
+/* Label the destination view, including on touchscreens without hover. */
+#tools #camera{width:auto;gap:.45em;border-radius:2em;padding:0 .88em;min-height:44px;font-size:clamp(14px,1.85vmin,18px);color:#eafaff;border-color:#69eaff;white-space:nowrap}
+#tools #camera svg{width:1.4em;height:1.4em;color:#79f5ff}
+@media(max-width:500px){
+ body[data-mode=play] #tools{gap:4px}
+ #tools #camera{width:63px;border-radius:15px;font-size:13px;line-height:1.06;padding:0 .4em;white-space:normal}
+ #tools #camera svg{display:none}
+}
+@media(max-width:374px){
+ .status .plate{padding:0 .25em}
+ .status{gap:3px}
+ #hearts{gap:.07em}
+ body[data-mode=play] #tools{gap:2px}
+ #tools #camera{width:55px;padding:0 3px;font-size:12px}
+}
+@media(min-width:1000px) and (min-aspect-ratio:6/5){
+ #hint{left:51%;min-width:0;max-width:35vw}
+}

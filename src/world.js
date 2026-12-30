@@ -227,7 +227,8 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
   else{
    const ox=p.x,oz=p.z,before=hypot(p.vx,p.vz);
    const reversal=p.vx*input.x+p.vz*input.z<-.2;
-   const response=p.air?9.4:moving<.02?21:reversal?22:15;
+   // Give steering a softer onset while keeping the same braking and top speed.
+   const response=p.air?9.4:moving<.02?21:reversal?15:11.5;
    const scale=(p.power?9.1:7.65)/max(1,moving),follow=1-Math.exp(-response*dt);
    p.vx+=(input.x*scale-p.vx)*follow;p.vz+=(input.z*scale-p.vz)*follow;
    p.x+=p.vx*dt;p.z+=p.vz*dt;constrain(p,.58);
@@ -286,7 +287,7 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
    const tracking=nearest&&(input.fire||p.cool>0);
    const bearing=tracking?atan2(nearest.x-p.x,nearest.z-p.z):p.angle;
    const heading=moving>.1?atan2(input.x,input.z):bearing;
-   p.angle=easeDir(p.angle,heading,1-Math.exp(-dt*(p.air?12:19)));
+   p.angle=easeDir(p.angle,heading,1-Math.exp(-dt*(p.air?12:14)));
    const delta=bearing-p.angle;
    const aim=tracking?clamp(atan2(sin(delta),cos(delta)),-1.1,1.1):0;
    p.aim+=(aim-p.aim)*(1-Math.exp(-dt*16))
