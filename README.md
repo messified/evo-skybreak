@@ -89,17 +89,19 @@ Each alien reveals a different note from the island’s scale when defeated. Its
 
 ### Flight helmets
 
-Hit the Ring Rush pad, jet jump or boost in flight to see the helmet fold over EVO’s or Scarlett’s hair. The guards rise, the crown closes and the chrome visor slides down. The plates use your armor and glow colors. The visor reflects a stylized horizon tinted by each island’s sky and ground. In first person, the rim and speed display slide into place while the center stays clear.
+Start a Ring Rush lap, jet jump or boost in flight to see the helmet fold over EVO’s or Scarlett’s hair. The guards rise, the crown closes and the chrome visor slides down. The plates use your armor and glow colors. The visor reflects a stylized horizon tinted by each island’s sky and ground. In first person, the rim and speed display slide into place while the center stays clear.
 
 The helmet opens as you slow down or land. Boost again while it’s opening and it closes from that position. Reduce Motion skips the transition. To try it before a run, open **Customize**, tap **Helmet** and drag to turn. Tap again to open the helmet. The preview doesn’t change when the helmet activates in play.
 
 ## Ring Rush
 
-Run to the gold sportbike on the **orange Boost pad** beside the first ring on any island. Your rider hops on automatically, stows the jetpack and leans into the banked turns. The bike takes care of forward motion. Steer left or right to follow the gold, then let the stick center for the straightaways. The track guides you through the vertical loop.
+Defeat **one alien** or collect **two gold rings** on an island to unlock the gold sportbike. Tap **Ride** near the jetpack meter or press **R** from anywhere on the island. You can keep exploring, ride later or finish the level without riding. Each new island or restart gives you another chance to earn the bike.
+
+The bike takes you through a spiral of lights onto the Ring Rush track. Your rider stows the jetpack and leans into the banked turns. The bike takes care of forward motion. Steer left or right to follow the gold, then let the stick center for the straightaways. The track guides you through the vertical loop.
 
 - Tap **Boost** or press **Space** to accelerate. Orange strips and every streak of ten rings also give you a burst of speed.
 - Aim for the aliens on the track. Ramming one counts toward your five-hit armor charge.
-- Gather 20 bonus rings for a heart and six seconds of shield power when you return. Hold back for half a second to leave early.
+- Gather 20 bonus rings for a heart and six seconds of shield power when you return. Hold back for half a second to leave early. Either way, you return to the spot where you started the ride.
 - Each lap has 126 rings. Take another lap to try the opposite ring lines and beat your best haul on that island. The gold counter keeps adding up. Only island rings fill the jetpack meter.
 
 The twin exhausts sit under the tail and glow during boosts. Third person alternates a wide view of the loop and a chase view on each pass. First person puts you behind the bars with a speed gauge and follows the rotation. With reduced motion enabled, both use a wide view of the loop.

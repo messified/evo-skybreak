@@ -83,21 +83,26 @@ for(let d=16;d<trackLength-14;d+=3.65)ringDistances.push(d);
 export const ambush=[22,46,ringDistances.length-16];
 export const rails=[53,loopStart-18,loopEnd+45];
 export const goldTotal=s=>s.points+s.bonus;
+// The bike is an island reward. A bonus streak never feeds its own unlock.
+export const bikeUnlocked=s=>s.points>=2||s.kills>=1||s.laps>0;
+export const canRide=s=>bikeUnlocked(s)&&!s.rush&&!s.player.jetpack&&!s.done&&!s.tuning;
 export function enterRush(s,emit){
- const p=s.player;
+ if(!canRide(s))return false;
+ const p=s.player,{x,z}=boostPad(s.stage);
  const targets=s.aliens.filter(a=>a.hp>0).slice(0,ambush.length).map(a=>a.id);
  s.rush={d:0,lane:0,lean:0,speed:8,chain:0,peak:0,collected:0,next:0,burst:0,brake:0,targets,
-  fromX:p.x,fromZ:p.z};
- s.shots.length=0;
- Object.assign(p,{slash:0,slashTarget:null,aim:0,turn:0,air:false,jetJump:false,jumpBuffer:0,h:0,land:0,cool:0});
- emit('rush',p)
+  returnTo:{x:p.x,z:p.z,angle:p.angle}};
+ s.shots.length=0;s.shock=null;
+ Object.assign(p,{x,z,y:height(x,z)+.14,vx:0,vy:0,vz:0,boost:0,surge:0,slash:0,slashTarget:null,aim:0,turn:0,air:false,jetJump:false,jumpBuffer:0,h:0,land:0,cool:0});
+ emit('rush',p);return true
 }
 function finish(s,emit,early){
  const p=s.player,r=s.rush;
  s.rush=null;
  if(!early)s.laps++;
- Object.assign(p,{x:0,y:height(0,21),z:21,vx:0,vy:0,vz:early?0:-6,angle:PI,thrust:0,
-  move:early?0:.8,immune:1.5,boost:0});
+ const {x,z,angle}=r.returnTo;
+ Object.assign(p,{x,y:height(x,z),z,vx:0,vy:0,vz:0,angle,thrust:0,
+  move:0,immune:1.5,boost:0});
  if(r.collected>=20){
   p.hp=min(5,p.hp+1);p.power=6
  }
@@ -127,8 +132,6 @@ export function runRush(s,dt,input,emit,defeat){
  const turn=ahead.dot(frame.right);
  const lean=Math.tanh(3.1*turn+.42*(aim-r.lane))*.5*ramp*slow;
  r.lean+=(lean-r.lean)*(1-exp(-dt*9));
- const align=1-smooth(r.d/6);
- pos.x+=(r.fromX-side*entryX)*align;pos.z+=(r.fromZ-17)*align;
  p.vx=(pos.x-p.x)/dt;p.vy=(pos.y-p.y)/dt;p.vz=(pos.z-p.z)/dt;
  p.x=pos.x;p.y=pos.y;p.z=pos.z;
  p.angle=Math.atan2(frame.forward.x,frame.forward.z);

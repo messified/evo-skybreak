@@ -7,7 +7,7 @@ const rubber=0x121426,carbon=0x20243a,steel=0xa3b9cd,fairing=0xffad12,ice=0xe1ef
 const paint=1,metal=2,light=3,accent=4;
 
 // Bake the chassis, two wheels and cockpit separately. Only the wheels
-// need to spin. The same paint and lighting work on the pad and in the loop.
+// need to spin. The same model also supplies the Ride button artwork.
 export function createBike(hand){
  const root=new T.Group(),cockpit=new T.Group();
  root.name='Ring Rush sportbike';

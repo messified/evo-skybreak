@@ -1,5 +1,5 @@
 import {enemies, rings, skyCourse, launchCost} from './layout.js';
-import {trackLength,ringDistances,ambush,boostPad} from './rush.js';
+import {trackLength,ringDistances,ambush} from './rush.js';
 import {stages} from './stages.js';
 import {notes} from './tones.js';
 import {atFinal} from './world.js';
@@ -13,18 +13,19 @@ const flag=v=>typeof v==='boolean';
 
 // Save distance and lane instead of serializing the road or its meshes.
 // Discard held brake input so a resume cannot eject the player.
-function savedLap(r,stage,bonus){
- const {d,lane,speed,chain,peak,collected,next,burst,targets,fromX,fromZ}=r;
+function savedLap(r,bonus){
+ const {d,lane,speed,chain,peak,collected,next,burst,targets}=r;
  if(!range(d,0,trackLength)||!range(lane,-2.43,2.43)||!range(speed,0,43)||
     !range(burst,0,1)||!count(next,ringDistances.length)||!count(collected,Math.min(next,bonus))||
     !count(chain,peak)||!count(peak,collected)||!Array.isArray(targets)||targets.length>ambush.length||
     targets.some(i=>!count(i,enemies.length-1))||new Set(targets).size!==targets.length)return null;
- const pad=boostPad(stage);
- if(!Number.isFinite(fromX)||!Number.isFinite(fromZ)||Math.hypot(fromX-pad.x,fromZ-pad.z)>1.5)return null;
+ // Older pad-based rides always returned to the spawn point.
+ const {x,z,angle}=r.returnTo??{x:0,z:21,angle:Math.PI};
+ if(!Number.isFinite(x)||!Number.isFinite(z)||Math.hypot(x,z)>26||!Number.isFinite(angle))return null;
  if(next!==ringDistances.filter(at=>at<=d+.55).length)return null;
  const lean=r.lean??0;
  if(!range(lean,-.5,.5))return null;
- return {d,lane,lean,speed,chain,peak,collected,next,burst,targets:[...targets],fromX,fromZ,brake:0}
+ return {d,lane,lean,speed,chain,peak,collected,next,burst,targets:[...targets],returnTo:{x,z,angle},brake:0}
 }
 
 // Keep only durable game data. No input events, shots, target references,
@@ -32,7 +33,7 @@ function savedLap(r,stage,bonus){
 function snapshot(s){
  const p=s.player,{stage,tuned,tuning,bonus=0,laps=0}=s;
  if(!count(stage,notes.length-1)||tuned!==stage||!count(bonus,Number.MAX_SAFE_INTEGER)||!count(laps,Number.MAX_SAFE_INTEGER))return null;
- const rush=s.rush?savedLap(s.rush,stage,bonus):null;
+ const rush=s.rush?savedLap(s.rush,bonus):null;
  if(s.rush&&(!rush||p.jetpack||p.air||s.passed||tuning))return null;
  const inBounds=rush?range(p.x,-74,74)&&range(p.y,-5,48)&&range(p.z,10,140):position(p);
  if(s.done||!Number.isFinite(s.time)||s.time<=0||!count(s.passed,skyCourse.length)||

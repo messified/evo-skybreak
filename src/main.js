@@ -1,5 +1,5 @@
 import {createWorld,clamp,flightTarget} from './world.js';
-import {boostPad,rushSide,trackLength,goldTotal} from './rush.js';
+import {canRide,bikeUnlocked,trackLength,goldTotal} from './rush.js';
 import {createEffects,musicLevel} from './effects.js';
 import {createView} from './view.js';
 import {createRenderer} from './render.js';
@@ -28,11 +28,16 @@ const chapter=()=>stageLabel(state.stage);
 const finaleDuration=4.8,strumAt=1.42;
 const world=createWorld((kind,origin)=>{
  display?.event(kind,origin);effect(kind,origin);
+ if(kind==='bike'){
+  hint(touch()?'Tap Ride for a bonus lap!':'Press R for a bonus lap!',3,'Bike unlocked');
+  revealBike()
+ }
  if(kind==='rush'){
-  restLook();view.release();hint('Ride through rings and aliens!',2.4,'Ring Rush · Lap '+(state.laps+1))
+  clear();warp();
+  hint('Steer for rings. Hold back to exit.',2.4,'Ring Rush · Lap '+(state.laps+1))
  }
  if(kind==='return'){
-  view.reset();restLook();
+  clear();warp();
   let record='Streak · '+origin.peak;
   if(!origin.early)try{
    const key='skybreak-lap-'+state.stage,best=Number(localStorage.getItem(key))||0;
@@ -48,7 +53,7 @@ const world=createWorld((kind,origin)=>{
   justEarned=campaign.complete(state.stage);
   playPitch(state.stage)
  }
- if(kind==='equip')hint('Jetpack on! Collect 8 gold rings.',2.45,chapter());
+ if(kind==='equip')hint(bikeUnlocked(state)?'Collect 8 gold rings for takeoff!':'One more ring unlocks the bike!',2.45,'Jetpack equipped');
  if(kind==='destroy'&&!state.rush&&state.kills===1)armorTip=state.time+3;
  if(kind==='jumpready')hint('Jet jump unlocked! '+(touch()?'Tap the arrows.':'Press Space.'),2.2);
  if(kind==='power')hint('Shield up! Faster blasts!',1.6);
@@ -57,7 +62,7 @@ const world=createWorld((kind,origin)=>{
   restLook();hint('Fly through six blue rings to reach '+noteName()+'!',3.1,chapter())
  }
  if(kind==='gate'&&state.passed===state.gates.length)hint('Fly through gold to tune '+noteName()+'!',Infinity,chapter());
- if(kind==='hurt'&&!state.player.jetpack&&!state.jetpack.active)hint(touch()?'Swipe from ⚡ to swing your sword!':'Press E for a sword strike!',2.2);
+ if(kind==='hurt'&&state.time>=tipTime&&!state.player.jetpack&&!state.jetpack.active)hint(touch()?'Swipe from ⚡ to swing your sword!':'Press E for a sword strike!',2.2);
  if(kind==='charged'&&!state.rush)hint(touch()?'Tap Super Blast when you’re ready!':'Press Q to unleash Super Blast!',2.45,'Armor charged');
  if(kind==='super')hint('Super Blast!',.86);
  if(kind==='won'||kind==='lost'){rescue.forget();finish=kind==='won'?(state.stage===notes.length-1?finaleDuration:1.64):.7;hint('',0)}
@@ -339,7 +344,7 @@ for(const action of ['pointerup','pointercancel','lostpointercapture'])window.ad
 // gestures. Leave buttons in the toolbar and scrollable dialogs usable.
 function keepOnStage(e){
  if(mode!=='play'||!e.cancelable)return;
- if(e.type==='touchstart'&&$('tools').contains(e.target))return;
+ if(e.type==='touchstart'&&($('tools').contains(e.target)||$('ride').contains(e.target)))return;
  e.preventDefault()
 }
 for(const name of ['touchstart','touchmove','gesturestart','gesturechange','gestureend']){
@@ -363,6 +368,7 @@ window.addEventListener('keydown',e=>{
  }
  if(mode==='home'&&$('shade').hidden&&e.code==='Enter'&&e.target===document.body&&!e.repeat){$('launch').click();return}
  if(mode==='play'&&e.code==='KeyV'){e.preventDefault();if(!e.repeat)switchView(!view.first);return}
+ if(mode==='play'&&e.code==='KeyR'){e.preventDefault();if(!e.repeat)ride();return}
  if(mode==='play'&&e.code==='KeyQ'){e.preventDefault();if(!e.repeat)queueSuper();return}
  if(mode==='play'&&e.code==='KeyE'){
   e.preventDefault();if(!e.repeat&&state.player.slash<.15)slash=-state.player.slashDir;return
@@ -402,6 +408,34 @@ hearts.innerHTML='<svg viewBox="0 0 24 24"><use href="#heart"/></svg>'.repeat(5)
 const map=$('map').getContext('2d');
 let radar=createRadar();
 function disk(x,z,r,c){map.beginPath();map.arc(x,z,r,0,PI*2);map.fillStyle=c;map.fill()}
+const bikeButton=$('ride'),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function ride(){
+ if(mode!=='play'||!world.ride())return;
+ $('view').focus({preventScroll:true});hud()
+}
+bikeButton.onclick=ride;
+function revealBike(){
+ bikeButton.hidden=false;
+ if(reducedMotion.matches)return;
+ bikeButton.animate([
+  {transform:'translateX(-30%) scale(.7)',opacity:0},
+  {transform:'translateX(6%) scale(1.09)',opacity:1,offset:.3},
+  {transform:'none',opacity:1}
+ ],{duration:540,easing:'ease-out'});
+ bikeButton.querySelector('canvas').animate([
+  {transform:'rotate(-14deg) translateY(-10%)'},
+  {transform:'rotate(-14deg) translateY(-10%)',offset:.48},
+  {transform:'none'}
+ ],{duration:850,easing:'ease-out'})
+}
+function warp(){
+ if(reducedMotion.matches)return;
+ $('warp').animate([
+  {transform:'scale(.54) rotate(-18deg)',opacity:0},
+  {opacity:.95,offset:.22},
+  {transform:'scale(2.2) rotate(22deg)',opacity:0}
+ ],{duration:520,easing:'ease-out'})
+}
 function rushMeter(r){
  map.setTransform(1,0,0,1,135,135);map.clearRect(-135,-135,270,270);
  map.save();
@@ -434,6 +468,7 @@ function hud(){
   }
  }
  document.body.classList.toggle('racing',!!r);
+ bikeButton.hidden=!canRide(state);
  $('map').setAttribute('aria-label',r?'Speed and lap progress':'Map of power rings and aliens');
  if(state.stage!==lastNote){
   lastNote=state.stage;
@@ -513,11 +548,6 @@ function hud(){
   }
   map.translate(mx(p.x),mz(p.z));
  }else{
- const ramp=boostPad(state.stage);
- map.save();map.translate(ramp.x*s,ramp.z*s);map.scale(rushSide(state.stage),1);
- disk(0,0,12,'#fa561d');map.fillStyle='#fff7bb';
- for(const x of [-7,1]){map.beginPath();map.moveTo(x,-7);map.lineTo(x+7,0);map.lineTo(x,7);map.fill()}
- map.restore();
  if(state.jetpack.active){
   const j=state.jetpack;map.save();map.translate(s*j.x,s*j.z);map.rotate(PI/4);
   disk(0,0,16+4*sin(state.time*6),'#33ffff44');map.fillStyle='#05ffff';map.fillRect(-9,-9,18,18);
@@ -573,7 +603,7 @@ function controlText(){
 }
 const controls=()=>'<p data-controls>'+controlText()+'</p>';
 const battle=()=>'<p>Beat <b>5 aliens</b> to charge your armor. '+(touch()?'Tap <b>Super Blast</b>':'Press <b>Q</b> for <b>Super Blast</b>')+' when you’re ready.</p>';
-const mission='<p>Collect <b>8 gold rings</b> for takeoff. Fly through <b>6 blue rings</b> and tune the note at the final gold ring. Try the orange <b>Boost</b> pad near the start for unlimited bonus laps.</p>';
+const mission='<p>Collect <b>8 gold rings</b> for takeoff. Fly through <b>6 blue rings</b> and tune the note at the final gold ring. Beat <b>1 alien</b> or grab <b>2 gold rings</b> to unlock <b>Ride</b> for optional bonus laps.</p>';
 const showTuner=createTuner($('tuner'),{
  sound:cents=>playPitch(state.tuning-1,cents),
  complete(){
@@ -764,7 +794,6 @@ function loop(now){
   else if(turn&&rotate)view.look(rotate*dt*1.88);
   const input={x:x+down('KeyD',turn?null:'ArrowRight','KeyL')-down('KeyA',turn?null:'ArrowLeft','KeyJ'),z:z+down('KeyS','ArrowDown','KeyK')-down('KeyW','ArrowUp','KeyI'),fire:fire||keys.has('KeyF')||(!lefty&&keys.has('KeyK')),jump};
   const n=max(1,Math.ceil(dt*60));
-  if(state.rush&&state.rush.d>trackLength-21)view.reset();
   if(!state.rush)view.steer(input,state.player.jetpack,state,dt,head!==null||looking!==null);
   const auto=head&&!slash&&!superQueued&&!blasts.size;
   const target=view.aimShot(input,state,auto);
@@ -796,6 +825,7 @@ try{
  if(initial){setLevel(initial);world.reset(initial);radar=createRadar()}
  display=createRenderer($('view'),state,campaign,view);
  studioFrame=createStudio(display,setMode,campaign);
+ display.bikeIcon(bikeButton.querySelector('canvas'));
  if(rescue.restore(state,view)){
   display.reset(true);hud();pause(true)
  }

@@ -1,7 +1,6 @@
 import * as T from 'three';
 import {createBike} from './bike.js';
-import {height} from './layout.js';
-import {boostPad,rushSide,trackLength,loopStart,loopEnd,roadFrame,roadPoint,ringDistances,trailLane,ambush,rails} from './rush.js';
+import {rushSide,trackLength,loopStart,loopEnd,roadFrame,roadPoint,ringDistances,trailLane,ambush,rails} from './rush.js';
 
 const {min,max,PI,sin,cos}=Math;
 const smooth=T.MathUtils.smoothstep;
@@ -53,14 +52,6 @@ function strip(g){
   arrow(g,128,82+i*112,94,67,'#dd3410');arrow(g,128,75+i*112,94,67,'#fffbd1')
  }
 }
-function sign(g,direction=1){
- g.fillStyle='#071e43';g.strokeStyle='#ffce45';g.lineWidth=10;
- g.beginPath();g.roundRect(7,9,498,156,52);g.fill();g.stroke();
- g.fillStyle='#ffb620';g.beginPath();g.moveTo(223,168);g.lineTo(256,203);g.lineTo(289,168);g.fill();
- g.fillStyle='#fff7cb';g.font='italic 900 86px Exo, sans-serif';g.textAlign='center';g.fillText('BOOST',direction>0?196:312,118);
- g.save();g.translate(direction>0?421:91,86);g.rotate(direction*PI/2);
- arrow(g,0,-23,43,30,'#ffb11d');arrow(g,0,12,43,30,'#fff073');g.restore()
-}
 function ribbon(group,frames,profile,material,repeat=1){
  const pos=[],uv=[],idx=[],n=profile.length;
  for(let i=0;i<frames.length;i++){
@@ -83,17 +74,50 @@ function orient(q,f){
  // Heroes face +Z in their local space. Their local left points screen-right.
  q.setFromRotationMatrix(basis.makeBasis(f.right.clone().negate(),f.up,f.forward))
 }
+// A single open tube around the launch straight. Its UVs follow the
+// banking road, so the braided lights always leave the ring lane clear.
+function bikePortal(){
+ const material=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+  uniforms:{time:{value:0}},
+  vertexShader:`
+   varying vec2 st;
+   void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+  `,
+  fragmentShader:`
+   uniform float time;
+   varying vec2 st;
+   void main(){
+    float a=st.x*6.2831853;
+    float u=st.y;
+    float fade=smoothstep(.0,.12,u)*(1.-smoothstep(.73,1.,u));
+    float spiral=abs(sin(2.*a-9.*u+time*.9));
+    float ribbon=1.-smoothstep(.015,.09,spiral);
+    float fringe=1.-smoothstep(0.,.035,abs(spiral-.17));
+    float halo=exp(-spiral*4.);
+    float ring=1.-smoothstep(.012,.061,abs(sin(22.*u)));
+    float segments=smoothstep(.03,.22,sin(a*12.-time*1.5));
+    vec3 tint=mix(vec3(.025,.86,1.),vec3(.69,.085,1.),.5+.5*sin(a*2.-9.*u+time*.9));
+    vec3 c=mix(vec3(.016,.025,.17),tint,smoothstep(.02,.52,halo+ring+fringe));
+    c+=vec3(.37,.41,.48)*ribbon+vec3(.35,.42,.34)*ring;
+    gl_FragColor=vec4(c,fade*min(.98,.36+.32*halo+.65*ribbon+.51*fringe+.6*ring*segments));
+    #include <colorspace_fragment>
+   }
+  `
+ });
+ const profile=Array.from({length:49},(_,i)=>{
+  const a=i*2*PI/48;return [5.05*cos(a),1.36+5.05*sin(a)]
+ });
+ return {profile,material}
+}
 export function createSpeedway(scene,state,ringMat,hand){
  const bike=createBike(hand);
  scene.add(bike.root,bike.cockpit);
- const road=new T.Group(),pad=new T.Group();scene.add(road,pad);
+ const road=new T.Group();scene.add(road);
  const surface=paint(512,1024,deck);surface.wrapT=T.RepeatWrapping;
  const basic=(color,map=null)=>new T.MeshBasicMaterial({color,map,side:T.DoubleSide});
  const pavement=basic(0xffffff,surface),booster=basic(0xffffff,paint(256,512,strip));
  const edge=basic(0x142851),rail=basic(0x29edff),white=basic(0xf1feff),amber=basic(0xff952a);
- const board=new T.Sprite(new T.SpriteMaterial({map:paint(512,208,sign),depthWrite:false}));
- board.scale.set(3.55,1.44,1);pad.add(board);
- const plate=new T.Mesh(new T.PlaneGeometry(2.96,3.5,8,10),booster);pad.add(plate);
  const shadow=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x031334,opacity:.6,transparent:true,side:T.DoubleSide}));
  shadow.scale.set(.57,1.35,1);road.add(shadow);
  const root=new T.Group();road.add(root);
@@ -104,28 +128,24 @@ export function createSpeedway(scene,state,ringMat,hand){
  glow.frustumCulled=false;road.add(glow);
  const arches=new T.InstancedMesh(new T.TorusGeometry(4.38,.135,8,36,PI),white,36);
  arches.frustumCulled=false;road.add(arches);
- let stage=-1,side,start,frames,entryY;
+ const portal=bikePortal();
+ let stage=-1,side,frames,tunnel;
  // The flanking lights are aligned with the actual bend and only stretch
  // during a boost, so they never cut through the player or the ring lane.
  const streaks=new T.InstancedMesh(new T.BoxGeometry(.027,.027,1),basic(0xb9faff),28);
  streaks.frustumCulled=false;road.add(streaks);
  function setup(){
-  stage=state.stage;side=rushSide(stage);start=boostPad(stage);
-  entryY=height(start.x,start.z);
-  const a=plate.geometry.attributes.position;
-  for(let i=0;i<a.count;i++){
-   const x=start.x+side*(Math.floor(i/9)/10-.5)*-3.5,z=start.z+side*((i%9)/8-.5)*2.96;
-   a.setXYZ(i,x,height(x,z)+.13,z)
-  }
-  a.needsUpdate=true;plate.geometry.computeBoundingSphere();
-  board.position.set(start.x,entryY+2.3,start.z);
-  board.material.map=side<0?leftSign:rightSign;
+  stage=state.stage;side=rushSide(stage);
   for(const child of root.children)child.geometry.dispose();
   root.clear();
   const line=(a,b,steps)=>Array.from({length:steps+1},(_,i)=>{
    const d=a+(b-a)*i/steps;
    return {frame:roadFrame(d,side),scale:.42+.58*smooth(min(d,trackLength-d),0,18)}
   });
+  // Keep the tube clear of the camera as the entry road widens.
+  const opening=line(6,47,48);
+  for(const section of opening)section.scale=1;
+  tunnel=ribbon(root,opening,portal.profile,portal.material);
   const path=line(0,trackLength,900);
   ribbon(root,path,[[-3.8,0],[3.8,0]],pavement,34);
   ribbon(root,path,[[-3.84,.08],[-3.84,-.38],[-3.15,-.7],[3.15,-.7],[3.84,-.38],[3.84,.08]],edge);
@@ -154,24 +174,14 @@ export function createSpeedway(scene,state,ringMat,hand){
   arches.instanceMatrix.needsUpdate=arches.instanceColor.needsUpdate=true;
   frames=ringDistances.map(d=>roadFrame(d,side))
  }
- const rightSign=board.material.map;
- const leftSign=paint(512,208,g=>sign(g,-1));
  function draw(t,hero,cat,aliens,reduced){
-  if(stage!==state.stage)setup();
-  const r=state.rush,p=state.player;
-  pad.visible=!r&&!p.jetpack;
-  board.position.y=entryY+2.55+(reduced?0:.13*sin(t*4));
-  road.visible=!!r;
+  const r=state.rush; // Keep the whole road dormant until a rider opts in.
   bike.cockpit.visible=false;
-  bike.root.visible=!!r||pad.visible;
-  if(!r){
-   if(pad.visible){
-    temp.position.set(start.x,entryY+.15,start.z);
-    temp.rotation.set(0,side*PI/2,0);
-    bike.position(temp,-.08,0,0)
-   }
-   return
-  }
+  bike.root.visible=road.visible=!!r;
+  if(!r)return;
+  if(stage!==state.stage)setup();
+  tunnel.visible=!reduced&&r.d<57;
+  portal.material.uniforms.time.value=t;
   const frame=roadFrame(r.d,side);
   orient(hero.quaternion,frame);
   const lean=r.lean*(reduced ? .28 : 1);
@@ -215,17 +225,18 @@ export function createSpeedway(scene,state,ringMat,hand){
   bike.cockpit.visible=true;
   bike.view(cam,reduced?0:state.rush.lean,state.rush.speed)
  }
- return {draw,cockpit,setLook:bike.setLook}
+ return {draw,cockpit,setLook:bike.setLook,model:bike.root}
 }
 
 export function rushCamera(cam,state,first,reduced){
   const side=rushSide(state.stage),r=state.rush,d=r.d,frame=roadFrame(d,side);
-  const ease=smooth(d,0,13)*smooth(trackLength-d,0,19);
+  const ease=first?1:smooth(d,0,13)*smooth(trackLength-d,0,19);
   const follow=first?frame:roadFrame(d-6.3,side);
   const eye=roadPoint(follow,first?r.lane:r.lane*.57,first?1.58:3.06);
   if(!first&&d<6.3)eye.addScaledVector(follow.forward,d-6.3);
   const ahead=roadFrame(d+(first?6:4.6),side);
   const look=roadPoint(ahead,first?r.lane:r.lane*.32,first?1.23:1.1);
+  if(first&&d+6>trackLength)look.addScaledVector(ahead.forward,d+6-trackLength);
   const rider=roadPoint(frame,r.lane,1.2);
   if(!first)look.lerp(rider,.58*(1-smooth(cam.aspect,.52,1.18)));
   // At the loop's vertical tangents the road normal, rather than world Y,

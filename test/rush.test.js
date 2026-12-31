@@ -3,23 +3,32 @@ import test from 'node:test';
 import {PerspectiveCamera} from 'three';
 import {rushCamera} from '../src/speedway.js';
 import {createWorld,dist} from '../src/world.js';
-import {setLevel,spawn,obstacles} from '../src/layout.js';
-import {ambush,boostPad,goldTotal,loopStart,loopEnd,roadFrame,roadPoint,ringDistances,rushSide,trackLength,trailLane} from '../src/rush.js';
+import {setLevel,obstacles} from '../src/layout.js';
+import {ambush,boostPad,bikeUnlocked,canRide,goldTotal,loopStart,loopEnd,roadFrame,roadPoint,ringDistances,rushSide,trackLength,trailLane} from '../src/rush.js';
 import {createRescue} from '../src/rescue.js';
 
 function step(world,x=0,z=0,extra={},hz=60){
  world.advance(1/hz,{x,z,...extra})
 }
-function start(world){
- const s=world.state,p=s.player,pad=boostPad(s.stage);
- for(let i=0;i<120&&!s.rush;i++){
-  const d=Math.max(1,dist(pad,p));
-  step(world,(pad.x-p.x)/d,(pad.z-p.z)/d)
+function collect(world,index){
+ const s=world.state,p=s.player,ring=s.pickups[index];
+ for(let i=0;i<180&&!ring.taken;i++){
+  const d=Math.max(1,dist(ring,p));
+  step(world,(ring.x-p.x)/d,(ring.z-p.z)/d)
  }
- assert.ok(s.rush,'drive onto boost pad on level '+(s.stage+1))
+ assert.ok(ring.taken)
+}
+function start(world){
+ const s=world.state;
+ if(!bikeUnlocked(s)){
+  collect(world,0);collect(world,1)
+ }
+ assert.ok(!s.rush&&canRide(s));
+ assert.ok(world.ride());
+ assert.ok(s.rush,'optional ride on level '+(s.stage+1))
 }
 function lap(world,hz=60,guide=true){
- const s=world.state;
+ const s=world.state,back=s.rush.returnTo;
  let peak=0;
  for(let i=0;s.rush&&i<22*hz;i++){
   const r=s.rush;
@@ -31,7 +40,8 @@ function lap(world,hz=60,guide=true){
  }
  assert.equal(s.rush,null);
  assert.ok(peak>36);
- assert.ok(dist(s.player,{x:spawn[0],z:spawn[1]})<.01)
+ assert.ok(dist(s.player,back)<.01);
+ assert.equal(s.player.angle,back.angle)
 }
 
 test('both handed tracks have continuous frames, inside banking and a full inversion',()=>{
@@ -78,7 +88,7 @@ test('every island has a reachable side route without blocking its main trail',(
    assert.equal(Math.sign(pad.x),rushSide(stage));
    start(world);lap(world,60,false);
    assert.ok(s.bonus>50&&s.bonus<ringDistances.length);
-   assert.equal(s.points,0);
+   assert.equal(s.points,2);
    assert.equal(s.player.power,6);
    assert.equal(s.kills,s.player.armor);
    assert.ok(s.kills>0);
@@ -103,8 +113,8 @@ for(const hz of [30,60,120])test('steering earns extra rings and repeated laps k
   assert.ok(boosts>=4*i)
  }
  const total=goldTotal(s);
- for(let i=0;i<60&&!s.points;i++)step(world,0,-1);
- assert.equal(s.points,1);
+ collect(world,2);
+ assert.equal(s.points,3);
  assert.ok(s.player.equipped);
  assert.equal(goldTotal(s),total+1);
  world.reset();assert.equal(goldTotal(s),0);assert.equal(s.laps,0)
@@ -142,4 +152,52 @@ test('manual boost and a deliberate pull back provide speed and an early exit',(
  assert.ok(s.bonus>0);
  assert.equal(s.player.boost,0);
  assert.equal(s.player.power,0)
+});
+
+test('two island rings unlock the bike once, walking over the old pad never starts a lap',()=>{
+ const events=[],world=createWorld(kind=>events.push(kind)),s=world.state;
+ assert.equal(world.ride(),false);
+ for(const rings of [0,2]){
+  if(rings){
+   collect(world,0);assert.equal(world.ride(),false);
+   collect(world,1);assert.ok(canRide(s))
+  }
+  const pad=boostPad(s.stage),p=s.player;
+  for(let i=0;i<150&&dist(p,pad)>.3;i++){
+   const d=Math.max(1,dist(p,pad));step(world,(pad.x-p.x)/d,(pad.z-p.z)/d)
+  }
+  assert.ok(dist(p,pad)<.35&&!s.rush)
+ }
+ collect(world,2);
+ assert.equal(events.filter(e=>e==='bike').length,1);
+ assert.ok(!events.includes('rush'));
+ const {x,z,angle}=s.player;
+ assert.ok(world.ride());assert.equal(world.ride(),false);
+ for(let i=0;i<40&&s.rush;i++)step(world,0,1);
+ assert.equal(s.rush,null);
+ assert.ok(dist(s.player,{x,z})<.001);assert.equal(s.player.angle,angle);
+ assert.ok(canRide(s));
+ world.reset();assert.equal(world.ride(),false)
+});
+
+test('the first takedown unlocks Ride with no rings and survives a checkpoint',()=>{
+ let data,unlocks=0;
+ const rescue=createRescue(()=>({getItem:()=>data,setItem:(_,value)=>data=value}));
+ const world=createWorld(kind=>{if(kind==='bike')unlocks++}),s=world.state;
+ for(let i=0;i<180&&!s.kills;i++)step(world,0,0,{fire:true});
+ assert.equal(s.kills,1);assert.equal(s.points,0);
+ assert.equal(unlocks,1);assert.ok(canRide(s)&&!s.rush);
+ assert.ok(rescue.save(s));
+ const copy=createWorld();assert.ok(rescue.restore(copy.state));
+ assert.ok(copy.ride());
+ collect(world,0);collect(world,1);assert.equal(unlocks,1)
+});
+
+test('bonus rings alone cannot unlock Ride, and the button stays off during flight and results',()=>{
+ const world=createWorld(),s=world.state;
+ s.bonus=200;assert.equal(world.ride(),false);
+ s.points=2;
+ s.player.jetpack=true;assert.equal(world.ride(),false);
+ s.player.jetpack=false;s.done='lost';assert.equal(world.ride(),false);
+ s.done='';s.tuning=1;assert.equal(world.ride(),false)
 });

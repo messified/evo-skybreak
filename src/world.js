@@ -1,5 +1,5 @@
 import {rings,enemies,obstacles,spawn,height,jetpad,flightHeight,skyCourse,launchCost,jumpCost} from './layout.js';
-import {boostPad,enterRush,runRush} from './rush.js';
+import {bikeUnlocked,enterRush,runRush} from './rush.js';
 import {notes} from './tones.js';
 const {hypot,min,max,sin,cos,atan2}=Math;
 export const clamp=(x,a=0,b=1)=>max(a,min(x,b));
@@ -118,7 +118,9 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
    slash:0,slashDir:1,slashAngle:Math.PI,slashTarget:null});
  }
  function pickup(ring){
-  ring.taken=true;state.points++;onEvent('pickup',ring)
+  const locked=!bikeUnlocked(state);
+  ring.taken=true;state.points++;onEvent('pickup',ring);
+  if(locked&&bikeUnlocked(state))onEvent('bike',state.player)
  }
  function lockTone(){
   const n=state.tuning;
@@ -132,10 +134,12 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
  }
  function defeat(e){
   const p=state.player;
+  const locked=!bikeUnlocked(state);
   e.hp=0;e.hit=1;state.kills++;
   const before=p.armor;
   p.armor=min(5,before+1);
   onEvent('destroy',e);
+  if(locked&&!state.rush)onEvent('bike',p);
   if(before<5&&p.armor===5)onEvent('charged',p)
  }
  function advanceBlade(p,input){
@@ -320,9 +324,6 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
    if(state.points===launchCost){state.jetpack.active=true;onEvent('ready',state.jetpack)}
    if(state.points%5===0){p.power=6;p.hp=min(5,p.hp+1);onEvent('power',p)}
   }
-  if(!p.jetpack&&!p.air&&dist(p,boostPad(state.stage))<1.48){
-   enterRush(state,onEvent);return
-  }
   if(state.jetpack.active&&dist(p,state.jetpack)<1.65)launch(state,p,onEvent);
   // Each stage earns one note at its final gold, after the island and flight.
   if(atFinal(state)){
@@ -388,5 +389,5 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
    if(consume||s.age>(s.friend?.85:2.65)||(!p.jetpack&&hypot(s.x,s.z)>29)||s.y<height(s.x,s.z)-.1)state.shots.splice(i,1)
   }
  }
- reset();return {state,reset,advance,lockTone}
+ reset();return {state,reset,advance,lockTone,ride:()=>enterRush(state,onEvent)}
 }

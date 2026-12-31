@@ -4,7 +4,7 @@ import {Group,PerspectiveCamera,Vector3} from 'three';
 import {createBike} from '../src/bike.js';
 import {createHero} from '../src/hero.js';
 import {createWorld} from '../src/world.js';
-import {boostPad,enterRush,runRush} from '../src/rush.js';
+import {enterRush,runRush} from '../src/rush.js';
 
 test('the motorcycle follows the bank and its unequal wheels roll by distance',()=>{
  const bike=createBike(),road=new Group();
@@ -63,7 +63,8 @@ test('cockpit stays below the horizon on a tablet and portrait phone at full lea
 test('riding keeps jetpack progress and leans with lane changes before dismounting',()=>{
  for(const equipped of [false,true]){
   const {state:s}=createWorld(),p=s.player;
-  Object.assign(p,boostPad(s.stage),{equipped});
+  s.kills=1;s.aliens[0].hp=0;
+  p.equipped=equipped;s.points=+equipped;
   const events=[];
   const emit=kind=>events.push(kind);
   enterRush(s,emit);

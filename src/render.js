@@ -461,17 +461,31 @@ export function createRenderer(canvas,state,campaign,view){
   gallery.add(model);
   // Give each engraving enough pixels even if gameplay has lowered
   // resolution to maintain speed. Keep the paused frame untouched.
-  const image=surface(canvas),previous=renderer.getRenderTarget();
+  try{renderIcon(canvas,gallery,camera,false)}
+  finally{sword.blade.userData.update(elapsed,0,campaign.earned)}
+ }
+ // Reuse the actual gold bike instead of loading a second thumbnail asset.
+ function bikeIcon(canvas){
+  const gallery=new T.Scene(),model=speedway.model.clone();
+  model.visible=true;model.position.set(0,0,0);model.rotation.set(0,1.05,0);
+  gallery.add(model);
+  const camera=new T.OrthographicCamera(-1.34,1.34,.88,-.88,.1,20);
+  camera.position.set(0,1.78,7);camera.lookAt(0,.7,0);
+  renderIcon(canvas,gallery,camera,true)
+ }
+ function renderIcon(canvas,gallery,camera,alpha){
+  const image=surface(canvas,alpha),previous=renderer.getRenderTarget();
+  const clear=renderer.getClearAlpha();
   const frame=new T.WebGLRenderTarget(image.w,image.h,{
    colorSpace:T.SRGBColorSpace,samples:min(4,renderer.capabilities.maxSamples)
   });
   try{
+   if(alpha)renderer.setClearAlpha(0);
    renderer.setRenderTarget(frame);renderer.render(gallery,camera);
    renderer.readRenderTargetPixels(frame,0,0,image.w,image.h,image.pixels);
    image.present()
   }finally{
-   renderer.setRenderTarget(previous);frame.dispose();
-   sword.blade.userData.update(elapsed,0,campaign.earned)
+   renderer.setRenderTarget(previous);renderer.setClearAlpha(clear);frame.dispose();
   }
  }
  // A small, short-lived pitch label also gives feedback with sound off.
@@ -488,7 +502,7 @@ export function createRenderer(canvas,state,campaign,view){
     {opacity:0,translate:reduced.matches?'0':'0 -32px'}],{duration:810}).onfinish=()=>badge.remove()
  }
  let fitting;
- return {draw,inspect,showPitch,get seal(){return helmet.progress},
+ return {draw,inspect,bikeIcon,showPitch,get seal(){return helmet.progress},
   setLook,
   preview(canvas,look,angle,t,dt,view,wave){
    fitting??=createFitting(renderer,campaign,reduced);
@@ -510,6 +524,10 @@ export function createRenderer(canvas,state,campaign,view){
    transfers.length=parts.length=0;shake=intro=outro=look=boostFov=attach=pan=run=roll=impact=0;snap=true;
    if(recovered)intro=attach=1
   },event(kind,origin){
+   if(kind==='rush'||kind==='return'){
+    snap=true;pan=look=roll=0;intro=1;follower.reset();
+    transfers.length=parts.length=0
+   }
    if(angel&&(kind==='pickup'||kind==='charged'))follower.cheer();
    if(kind==='note')previousLight=campaign.earned;
    if(!reduced.matches){

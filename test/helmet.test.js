@@ -85,7 +85,8 @@ test('joints partition the closed helmet using the same buffers for the outline 
 test('the helmet seals once and reopens while decelerating on a full lap',()=>{
  for(const hz of [30,60,120]){
   const w=createWorld(),s=w.state,drive=helmetDrive();
-  for(let i=0;!s.rush&&i<2*hz;i++)w.advance(1/hz,{x:.7,z:-.7});
+  for(let i=0;s.points<2&&i<2*hz;i++)w.advance(1/hz,{x:0,z:-1});
+  assert.ok(w.ride());
   assert.ok(s.rush);
   let locked=false,opening=false;
   for(let i=0;s.rush&&i<26*hz;i++){

@@ -108,8 +108,8 @@ function studio(scene,uniforms){
 
 // WebGL and Canvas2D number rows in opposite directions. Reuse the same
 // pixel storage, including row views, for the entire time the panel is open.
-export function surface(canvas){
- const {width:w,height:h}=canvas,ctx=canvas.getContext('2d',{alpha:false});
+export function surface(canvas,alpha=false){
+ const {width:w,height:h}=canvas,ctx=canvas.getContext('2d',{alpha});
  const image=ctx.createImageData(w,h),pixels=new Uint8Array(image.data.buffer);
  const stride=4*w,tmp=new Uint8Array(stride);
  const rows=Array.from({length:h},(_,i)=>pixels.subarray(i*stride,(i+1)*stride));
