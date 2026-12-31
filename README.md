@@ -87,6 +87,10 @@ Tap the level name above **Play**, or choose **Levels** from **Pause** or **How 
 
 Each alien reveals a different note from the island’s scale when defeated. Its label appears even with sound off. Rings and combat share one consistent pitch across octaves. A chain of bonus rings sustains one soft tone. Footsteps are silent. The tuner and the final guitar chord retain their own pitches.
 
+### Flight helmets
+
+EVO and Scarlett wear a helmet during Ring Rush, jet jumps and jetpack flight. In third person, the helmet uses your armor and glow colors. In first person, the visor shows your current speed and either altitude or boost status. Land or finish the lap to restore your character’s usual look.
+
 ## Ring Rush
 
 Run over the **orange Boost pad** beside the first ring on any island. The track takes care of forward motion and keeps you on the banked turns. Steer left or right to follow the gold, then let the stick center for the straightaways. The track guides you through the vertical loop.
@@ -164,7 +168,7 @@ Open `release/EVO Skybreak.app`. The app is built for the current Mac architectu
 - `src/stages.js` defines the twelve routes, flight paths and palettes. `src/layout.js` applies the selected route.
 - `src/rush.js` defines the speedway geometry, movement and pickups. `src/speedway.js` draws the banks, boosts and loop cameras.
 - `src/world.js` runs movement, pickups, shields and combat. Tests are in `test/`.
-- `src/hero.js`, `src/jetpack.js` and `src/aliens.js` contain the characters, flight gear and animation rigs.
+- `src/hero.js`, `src/helmet.js`, `src/jetpack.js` and `src/aliens.js` contain the characters, flight gear and animation rigs.
 - `src/scarlett.js` and `src/wings.js` add Scarlett to the animated hero rig. `src/charlie.js` and `src/follow.js` draw and animate her companion.
 - `src/looks.js` stores appearance settings. `src/studio.js`, `src/studio.css` and `src/fitting.js` handle the menu and its 3D preview.
 - `src/sky.js`, `src/vista.js`, `src/ground.js` and `src/render.js` draw the level.

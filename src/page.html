@@ -87,6 +87,25 @@
  </div>
 </section>
 <div id="gameui">
+<div id="visor" hidden aria-hidden="true">
+ <svg viewBox="0 0 1000 500" preserveAspectRatio="none" fill="none">
+  <defs>
+   <linearGradient id="lensEdge" x2="0" y2="1">
+    <stop stop-color="#09264e"/><stop offset=".5" stop-color="#264567"/><stop offset="1" stop-color="#030e22"/>
+   </linearGradient>
+   <g id="rim">
+    <path fill="url(#lensEdge)" d="M0 0H465L442 8H188L90 15Q16 20 13 86L9 160L5 206V303L10 355L16 417Q24 475 88 479L276 488L310 500H0Z"/>
+    <path stroke="#628caf" stroke-width="2" d="M24 469L99 489H254M6 46Q29 7 108 7H299"/>
+    <path stroke="currentColor" stroke-width="2" d="M245 10L89 17Q19 21 15 86L11 151 7 200M8 311L15 400Q19 474 86 477L273 486"/>
+    <path stroke="currentColor" stroke-width="4" d="M14 178L11 224M11 278L14 324M308 6H385"/>
+    <path stroke="currentColor" stroke-width="1.7" d="M27 197H35M26 210H33M25 223H32M24 236H35M24 264H35M25 277H32M26 290H33M27 303H35"/>
+    <path fill="currentColor" d="M24 245L36 250 24 255Z"/>
+   </g>
+  </defs>
+  <use href="#rim"/><use href="#rim" transform="translate(1000 0) scale(-1 1)"/>
+ </svg>
+ <div id="speedReadout"><span id="flightInfo"></span><div><b id="velocity">0</b> MPH</div><i></i></div>
+</div>
 <svg id="sight" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="2" fill="white"/><path d="M16 4v5m0 14v5M4 16h5m14 0h5" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
 <div class="status">
 <div id="vitals" class="plate"><div id="hearts"></div><div id="charge"><b></b><b></b><b></b><b></b><b></b></div></div>

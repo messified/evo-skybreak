@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {helmetOn} from './helmet.js';
 import {createHero} from './hero.js';
 import {createFitting,surface} from './fitting.js';
 import {createWings} from './wings.js';
@@ -309,7 +310,7 @@ export function createRenderer(canvas,state,campaign,view){
   }
   sparks.rotation.z=t*.68;
   const ready=p.move<.02&&!p.air&&!p.cool&&!p.slash&&!state.points;
-  const pose={...p,dt,reduced:reduced.matches,move:cheer?0:p.move,air:!cheer&&p.air,attack:p.cool>0&&!win?1-p.cool/p.period:0,hurt:p.hurt*2,victory:cheer,menu:!win&&ready};
+  const pose={...p,dt,helmeted:helmetOn(state),reduced:reduced.matches,move:cheer?0:p.move,air:!cheer&&p.air,attack:p.cool>0&&!win?1-p.cool/p.period:0,hurt:p.hurt*2,victory:cheer,menu:!win&&ready};
   hero.update(t,pose);
   if(angel){
    wings.update(t,pose);

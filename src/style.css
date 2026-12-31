@@ -413,3 +413,19 @@ body.touch.racing.lefty #jump{right:auto;left:var(--thumbL)}
 body.racing #jetHud svg{display:none}
 body.racing #jetHud{color:#ffef9b;border-color:#ffd365}
 body.racing #fuel i.lit{background:#ffd650;box-shadow:0 0 5px #ff8608}
+
+/* Visor glass stays behind the controls and clear of the aiming line. */
+#visor{position:absolute;inset:0;pointer-events:none;color:#79ffff;background:radial-gradient(ellipse closest-side,transparent 68%,#0597bc0d 90%,#00205170 145%);box-shadow:inset 0 0 5vmin #052353aa}
+body[data-hero=scarlett] #visor{color:#ffa5e1}
+#visor svg{width:100%;height:100%;filter:drop-shadow(0 0 4px #0edaff73)}
+#speedReadout{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:clamp(106px,32vw,205px);padding:.44em 1em max(var(--b),.55em);background:linear-gradient(#062346de,#030e22);clip-path:polygon(0 0,100% 0,94% 69%,86% 100%,14% 100%,6% 69%);border-top:2px solid;font:900 clamp(10px,1.6vmin,14px)/1 Exo,sans-serif;letter-spacing:.08em;text-align:center;font-variant-numeric:tabular-nums}
+#speedReadout b{font-size:2.1em;letter-spacing:0;font-style:italic;color:white}
+#speedReadout i{display:block;height:.4em;margin:.4em 8% 0;transform:skewX(-18deg);background:linear-gradient(to right,currentColor var(--speed,0%),#355275 var(--speed,0%));mask-image:repeating-linear-gradient(90deg,black 0 8%,transparent 8% 10%)}
+#flightInfo{color:#ffe197;font-size:.96em;text-transform:uppercase}
+#visor:not([hidden])~#keys{display:none}
+@media(max-height:430px){#speedReadout{width:136px;padding:.27em 1em max(7px,env(safe-area-inset-bottom));font-size:10px}}
+@media(max-width:480px){#speedReadout{width:32vw;padding-inline:4px;font-size:10px}}
+@media(prefers-reduced-motion:no-preference){
+ #visor{animation:seal .22s ease-out}
+ @keyframes seal{from{opacity:0;transform:scale(1.13)}to{opacity:1;transform:scale(1)}}
+}

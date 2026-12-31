@@ -1,5 +1,6 @@
 import {createWorld,clamp,flightTarget} from './world.js';
 import {boostPad,rushSide,trackLength,goldTotal} from './rush.js';
+import {helmetOn} from './helmet.js';
 import {createEffects,musicLevel} from './effects.js';
 import {createView} from './view.js';
 import {createRenderer} from './render.js';
@@ -412,12 +413,25 @@ function rushMeter(r){
  };
  arc(1,15,'#3c5878');arc(r.d/trackLength,15,r.burst?'#ffae21':'#45fff5');
  map.textAlign='center';map.fillStyle='#fafcff';map.font='italic 900 99px Exo,sans-serif';
- map.fillText(Math.round(r.speed*2.237),0,27);
- map.font='900 38px Exo,sans-serif';map.fillStyle='#ffdc60';map.fillText('MPH',0,74);
+ if(view.first)map.font='italic 900 74px Exo,sans-serif';
+ map.fillText(view.first?Math.floor(100*r.d/trackLength)+'%':Math.round(r.speed*2.237),0,27);
+ map.font='900 38px Exo,sans-serif';map.fillStyle='#ffdc60';map.fillText(view.first?'LAP':'MPH',0,74);
  map.restore()
 }
 function hud(){
  const p=state.player,s=4.6,r=state.rush;
+ const visor=$('visor');
+ visor.hidden=!view.first||!helmetOn(state);
+ if(!visor.hidden){
+  const speed=r?r.speed:Math.hypot(p.vx,p.vy,p.vz);
+  const mph=String(Math.round(speed*2.237));
+  const info=r?r.burst?'Boost':'Ring Rush':'Alt '+Math.round(p.y)+' m';
+  if($('flightInfo').textContent!==info)$('flightInfo').textContent=info;
+  if($('velocity').textContent!==mph){
+   $('velocity').textContent=mph;
+   $('speedReadout').style.setProperty('--speed',min(100,Math.round(100*speed/(r?42:16)))+'%')
+  }
+ }
  document.body.classList.toggle('racing',!!r);
  $('map').setAttribute('aria-label',r?'Speed and lap progress':'Map of power rings and aliens');
  if(state.stage!==lastNote){

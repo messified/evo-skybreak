@@ -5,6 +5,7 @@
  */
 import * as T from 'three'
 import {parts as lookParts} from './looks.js'
+import {createHelmet} from './helmet.js'
 import {createScarlett} from './scarlett.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -410,6 +411,7 @@ export function createHero(){
   let head=node(chest,0,281,8), hair=node(head,0,153,0)
   let eyes=node(head,0,111,0), lids=node(head), mouth=node(head,0,43,0)
   const evo={head,hair,eyes,lids,mouth}
+  head.name='EVO'
   // The angular chin and rounded cheeks support fitted glasses and curved eyes.
   const faceRings=[[0,8,10,57],[11,47,72,34],[33,92,105,16],[58,122,120,7],[94,139,134,1],[132,148,138],[174,154,140],[225,150,134],[288,121,110],[332,65,68],[342,14,19]]
   shell(head,faceRings,skin,flesh,32)
@@ -604,6 +606,7 @@ export function createHero(){
     chest,pelvis,limbs,node,add,ball,box,pipe,shell,sticker,oval,
     paint,pearl,fire,flat,flesh,enamel,conduit,blade,frame,roots,browTint,complexion,regalia,gemstone,iris
   })
+  const helmet=createHelmet({chest,node,pipe,ball,box,shell,pearl,gloss,flat,accent})
   const ink=new T.ShaderMaterial({
     side:T.BackSide,
     uniforms:mat.uniforms,
@@ -674,7 +677,7 @@ export function createHero(){
   function update(t,{
     move=0,stride=0,air=false,h=1,vy=0,attack=0,hurt=0,victory=false,menu=false,
     jetpack=false,armor=0,surge=0,turn=0,land=0,start=0,bank=0,thrust=0,aim=0,
-    dt=1/60,reduced=false,slash=0,slashDir=1
+    dt=1/60,reduced=false,slash=0,slashDir=1,helmeted=false
   }={}){
     const fly=jetpack&&!victory,jump=air&&!fly&&!victory
     const secondary=reduced ? .26 : 1
@@ -760,6 +763,15 @@ export function createHero(){
       chest.rotation.y*=1-pose
       head.rotation.x+=pose*(.17-.39*open)
       hair.rotation.x-=pose*open*.19
+    }
+    // The whole head subtree (including hair, glasses and earrings) is
+    // replaced as one unit and the fitted shell inherits the head pose.
+    helmet.visible=helmeted&&!victory
+    head.visible=!helmet.visible
+    if(helmet.visible){
+      helmet.position.copy(head.position)
+      helmet.scale.copy(head.scale)
+      helmet.quaternion.copy(head.quaternion)
     }
     const blink=Math.pow(Math.max(0,cos(1.73*t-2.3+.17*sin(2*t))),240)*(1-hit)
     eyes.scale.y=1-.93*blink
