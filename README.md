@@ -85,7 +85,7 @@ Tap the level name above **Play**, or choose **Levels** from **Pause** or **How 
 | 11 | Aurora Vale | E | Dorian |
 | 12 | Astral Crown | B | Lydian |
 
-Each of the seven aliens carries a different note from that island’s scale. Defeat one to hear its note and see the name float above it. A sword sweep or Super Blast can take out several aliens at once. Their notes play in quick succession. The labels still appear when sound is off.
+Each alien reveals a different note from the island’s scale when defeated. Its label appears even with sound off. Rings and combat share one consistent pitch across octaves. A chain of bonus rings sustains one soft tone. Footsteps are silent. The tuner and the final guitar chord retain their own pitches.
 
 ## Ring Rush
 
@@ -173,6 +173,6 @@ Open `release/EVO Skybreak.app`. The app is built for the current Mac architectu
 - `src/main.js`, `src/page.html` and `src/style.css` handle input, menus, audio and the map.
 - `src/thumb.js` handles stick movement, and `src/swipe.js` detects intentional sword gestures. `src/blade.js` and `src/sword.js` draw and animate the engraved blade.
 - `src/tones.js`, `src/tuning.js` and `src/tuning.css` implement the pitch challenges. `src/key.js` and `src/universe.js` animate the finale.
-- `src/modes.js` assigns the seven alien pitches in each level. `src/strum.js` models six vibrating guitar strings for the finale in Web Audio.
+- `src/modes.js` assigns the seven alien note labels in each level. `src/effects.js` handles pickup and combat sounds. `src/strum.js` models six vibrating guitar strings for the finale in Web Audio.
 - `src/campaign.js` saves the lit sections of the blade. `src/rescue.js` saves and restores interrupted runs.
 - Three.js is used under the MIT License. Exo 2 is used under the SIL Open Font License. The game includes both notices.

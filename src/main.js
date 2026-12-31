@@ -1,5 +1,6 @@
 import {createWorld,clamp,flightTarget} from './world.js';
 import {boostPad,rushSide,trackLength,goldTotal} from './rush.js';
+import {createEffects,musicLevel} from './effects.js';
 import {createView} from './view.js';
 import {createRenderer} from './render.js';
 import {createCampaign} from './campaign.js';
@@ -105,8 +106,8 @@ $('lefty').onclick=()=>{
 applyLayout();
 if(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
 window.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')document.body.classList.add('touch')},true);
-const music=new Audio('__MUSIC__');music.loop=true;music.volume=.29;
-let enabled=true,ctx,engine;
+const music=new Audio('__MUSIC__');music.loop=true;music.volume=musicLevel;
+let enabled=true,ctx,engine,effects;
 try{enabled=localStorage.getItem('skybreak-mute')!=='yes'}catch{}
 $('sound').setAttribute('aria-pressed',enabled);
 function setThrust(amount){
@@ -147,8 +148,17 @@ function openGate(){
 function audio(){
  const finale=state.stage===notes.length-1&&(state.tuning||state.done==='won');
  if(!enabled||document.hidden||mode==='home'||!finale)stopChord();
- if(!enabled||mode!=='play'||document.hidden||finale){music.pause();setThrust(0);return}
+ if(!enabled||mode!=='play'||document.hidden||finale){music.pause();effects?.silence();setThrust(0);return}
  try{ctx??=new (window.AudioContext||window.webkitAudioContext)();ctx.resume().catch(()=>{});}catch{}
+ if(ctx&&!effects){
+  effects=createEffects(ctx);
+  // On devices where media volume is read-only, set the mix in Web Audio.
+  if(music.volume>musicLevel+.01&&ctx.createMediaElementSource){
+   const level=ctx.createGain();level.gain.value=musicLevel;
+   ctx.createMediaElementSource(music).connect(level);level.connect(ctx.destination)
+  }
+ }
+ effects?.resume();
  music.play().catch(()=>{});
 }
 function tone(a,b,life,gain=.07,type='sine',offset=0){
@@ -183,60 +193,23 @@ function playPitch(index,cents=0){
  osc.frequency.setTargetAtTime(f,now,.018);gain.gain.cancelScheduledValues(now);
  gain.gain.setTargetAtTime(.14,now,.009);gain.gain.setTargetAtTime(.0001,now+.18,.1)
 }
-let nextChime=0;
-function chime(alien){
- if(document.hidden)return;
- const {hz,label}=alienPitch(state.stage,alien.id);
- display?.showPitch(alien,label);
- if(!ctx||!enabled)return;
- // A wide Super Blast can catch multiple aliens in one frame. Give
- // each glassy strike a separate attack, even when the hits coincide.
- const delay=max(0,nextChime-ctx.currentTime);
- nextChime=ctx.currentTime+delay+.126;
- tone(hz,hz,.76,.175,'sine',delay);
- tone(hz*2,hz*2,.36,.045,'sine',delay);
- tone(hz*3,hz*3,.18,.022,'sine',delay)
-}
 function effect(kind,origin){
+ if(document.hidden||kind==='step')return;
+ if(kind==='destroy')display?.showPitch(origin,alienPitch(state.stage,origin.id).label);
+ if(!enabled||!ctx)return;
  switch(kind){
- case 'step':{
-  const p=state.player;
-  const left=Math.floor((p.stride+.51)/PI)%2;
-  tone(left?121:104,47,.079,.044*p.move,'triangle');
-  tone(left?490:415,137,.038,.012*p.move,'triangle',.009);break
- }
- case 'jump':tone(240,790,.24,.08,'triangle');break;
- case 'slash':tone(910,93,.27,.07,'triangle');tone(2050,160,.18,.023,'sine',.07);break;
- case 'slice':tone(1720,1060,.27,.048,'sine');tone(3100,2420,.19,.017);break;
- case 'jetjump':tone(65,340,.39,.17,'triangle');tone(155,940,.31,.024,'sawtooth');break;
- case 'equip':tone(90,520,.22,.09,'triangle');tone(182,78,.17,.15,'triangle',.13);break;
- case 'land':tone(130,52,.13,.08,'triangle');break;
- case 'blast':tone(730,95,.16,.076,'triangle');tone(125,49,.12,.12);break;
- case 'pew':tone(410,118,.36,.036,'triangle');break;
- case 'hit':tone(192,46,.12,.09,'triangle');break;
- case 'destroy':tone(142,38,.15,.054,'triangle');chime(origin);break;
- case 'charged':tone(155,1530,.72,.095,'triangle');tone(860,2120,.4,.047,'sine',.37);break;
- case 'super':tone(85,1390,.13,.065,'sawtooth');tone(221,27,.88,.33,'sine',.075);tone(104,26,1.08,.2,'triangle',.14);tone(1630,46,.72,.054,'sawtooth',.09);break;
- case 'rush':tone(65,680,.63,.14,'triangle');tone(120,42,.42,.12);break;
- case 'bonus':{
-  const hz=alienPitch(state.stage,(state.rush.chain-1)%7).hz*2;
-  tone(hz,hz,.15,.049);tone(hz*2,hz*2,.065,.012);break
- }
- case 'pickup':tone(1010,1100,.12,.04);break;
- case 'power':tone(207,1840,.66,.1,'triangle');tone(780,1950,.63,.072,'sine',.11);break;
- case 'ready':tone(370,800,.3,.11,'triangle');tone(610,1320,.47,.11,'sine',.14);break;
- case 'jetpack':tone(85,635,1.43,.21,'triangle');tone(47,176,1.12,.12,'sine');tone(415,2060,.91,.046,'sawtooth',.1);break;
- case 'boost':tone(150,990,.49,.12,'triangle');tone(102,46,.65,.15);break;
- case 'gate':tone(88,280,.21,.055,'triangle');break;
- case 'hurt':tone(173,55,.38,.097,'sawtooth');break;
- case 'won':if(state.stage!==notes.length-1)tone(112,38,.94,.19,'sine',.65);break;
- case 'lost':tone(320,50,.77,.09,'triangle')
+ case 'jump':tone(240,790,.24,.06,'triangle');break;
+ case 'jetjump':tone(65,340,.39,.11,'triangle');break;
+ case 'hurt':tone(173,55,.38,.065,'triangle');break;
+ case 'won':if(state.stage!==notes.length-1)tone(112,38,.94,.15,'sine',.65);break;
+ case 'lost':tone(320,50,.77,.08,'triangle');break;
+ default:effects?.play(kind)
  }
 }
 $('sound').onclick=()=>{
  enabled=!enabled;$('sound').setAttribute('aria-pressed',enabled);
  try{localStorage.setItem('skybreak-mute',enabled?'no':'yes')}catch{}
- audio();tone(550,740,.16);$('sound').blur()
+ audio();$('sound').blur()
 };
 const keys=new Set(),blasts=new Set(),jumps=new Set(),knob=$('stick').firstElementChild;
 const owners=new Map();
@@ -584,7 +557,7 @@ function controlText(){
  return 'Move with <b>'+(lefty?'IJKL':'WASD')+'</b>. '+(ground?'Drag or use <b>← →</b> to turn. ':'')+'Press <b>Space</b> to jump or boost. Hold <b>F</b> to fire. Press <b>E</b> to swing your sword and <b>V</b> to switch view.'
 }
 const controls=()=>'<p data-controls>'+controlText()+'</p>';
-const battle=()=>'<p>Each alien plays a note. Beat <b>5</b> to charge your armor. '+(touch()?'Tap <b>Super Blast</b>':'Press <b>Q</b> for <b>Super Blast</b>')+' when you’re ready.</p>';
+const battle=()=>'<p>Beat <b>5 aliens</b> to charge your armor. '+(touch()?'Tap <b>Super Blast</b>':'Press <b>Q</b> for <b>Super Blast</b>')+' when you’re ready.</p>';
 const mission='<p>Collect <b>8 gold rings</b> for takeoff. Fly through <b>6 blue rings</b> and tune the note at the final gold ring. Try the orange <b>Boost</b> pad near the start for unlimited bonus laps.</p>';
 const showTuner=createTuner($('tuner'),{
  sound:cents=>playPitch(state.tuning-1,cents),
@@ -637,7 +610,7 @@ function play(index=campaign.next){
  setLevel(index);world.reset(index);view.reset();
  if(changed)radar=createRadar();
  display.reset();bladeTip=campaign.earned>0;justEarned=false;
- armorTip=finish=nextChime=0;music.currentTime=0;setMode('play');expand();
+ armorTip=finish=0;music.currentTime=0;setMode('play');expand();
  hint(index===0?'Grab a gold ring for your jetpack!':'Collect 8 gold rings for takeoff.',4,introLabel());introducing=true;
  hud();display.draw(0);last=performance.now()
 }
