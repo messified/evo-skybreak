@@ -16,6 +16,7 @@ import {createGround} from './ground.js';
 import {createSky} from './sky.js';
 import {layout,height,launchCost} from './layout.js';
 import {clamp,dist,flightTarget} from './world.js';
+import {createSpeedway,rushCamera} from './speedway.js';
 import {createCourse} from './course.js';
 import {createBeacon} from './beacon.js';
 import {createSuper} from './super.js';
@@ -100,8 +101,13 @@ export function createRenderer(canvas,state,campaign,view){
  const ringMat=new T.ShaderMaterial({
  uniforms:{time:{value:0}},
  vertexShader:`varying vec3 n,eye;varying vec2 tex;void main(){
-  n=normalMatrix*normal;tex=uv;
-  vec4 mv=modelViewMatrix*vec4(position,1.);
+  vec4 local=vec4(position,1.);
+  vec3 norm=normal;
+  #ifdef USE_INSTANCING
+  local=instanceMatrix*local;norm=mat3(instanceMatrix)*norm;
+  #endif
+  n=normalMatrix*norm;tex=uv;
+  vec4 mv=modelViewMatrix*local;
   eye=-mv.xyz;gl_Position=projectionMatrix*mv;
  }`,
  fragmentShader:`varying vec3 n,eye;varying vec2 tex;uniform float time;
@@ -129,6 +135,7 @@ export function createRenderer(canvas,state,campaign,view){
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`});
+ const speedway=createSpeedway(scene,state,ringMat);
  const rings=state.pickups.map((r,i)=>{
   const root=new T.Group(),m=new T.Mesh(ringGeo,ringMat);root.add(m);scene.add(root);
   const glint=new T.Sprite(shiny);root.add(glint);glint.position.set(.52,.55,.14);
@@ -220,7 +227,7 @@ export function createRenderer(canvas,state,campaign,view){
  resize();window.addEventListener('resize',resize);
  const point=v3(),at=v3();
  function direct(p){
-  if(state.done){beacon.hidden=target.hidden=true;return}
+  if(state.done||state.rush){beacon.hidden=target.hidden=true;return}
   let next=null,d=100;
   for(const r of state.pickups)if(!r.taken&&(!r.aerial||p.jetpack)&&dist(p,r)<d){next=r;d=dist(p,r)}
   if(state.jetpack.active)next=state.jetpack;
@@ -275,13 +282,13 @@ export function createRenderer(canvas,state,campaign,view){
   hero.root.rotation.y=cheer?Math.atan2(sin(p.angle),cos(p.angle))*Math.exp(-max(0,outro-turnAt)*7):p.angle;
   hero.root.rotation.x=cheer?0:p.pitch;
   hero.root.rotation.z=cheer?0:p.bank;
-  pack.root.visible=p.equipped;
-  if(p.equipped){
+  pack.root.visible=p.equipped||!!state.rush;
+  if(pack.root.visible){
    attach=clamp(attach+dt*3.7);
    pack.root.scale.setScalar(512*(reduced.matches?1:1-(1-attach)**3+.12*sin(PI*attach)));
    pack.update(t,cheer?.48:p.thrust);
   }
-  prop.root.visible=!p.equipped;
+  prop.root.visible=!pack.root.visible;
   if(prop.root.visible){
    const starter=state.pickups[0];
    prop.root.position.set(starter.x,starter.y+.145*sin(t*3),starter.z);
@@ -310,24 +317,26 @@ export function createRenderer(canvas,state,campaign,view){
    const leader=win?{...p,x:hero.root.position.x,y:hero.root.position.y,z:hero.root.position.z,vx:0,vz:0}:p;
    const pet=follower.step(t,dt,leader,cheer,reduced.matches,side,first?{yaw:view.yaw,aspect:cam.aspect}:null);
    cat.root.position.set(pet.x,pet.y+pet.lift,pet.z);
-   cat.root.rotation.y=pet.angle;
+   cat.root.rotation.set(0,pet.angle,0);
    cat.update(t,{dt,move:pet.move,flight:pet.flight,victory:cheer,reduced:reduced.matches});
-   catShade.visible=!p.jetpack&&p.h<3;
+   catShade.visible=!state.rush&&!p.jetpack&&p.h<3;
    if(catShade.visible)catShade.move(pet.x,pet.z,1.16-pet.lift*.86)
   }
   const lit=win&&!reduced.matches?T.MathUtils.lerp(previousLight,campaign.earned,T.MathUtils.smoothstep(outro,.06,.67)):campaign.earned;
   sword.equip(t,p,!!state.done,lit);
-  shadowHero.visible=hypot(x,z)<25.8&&p.h<5;
+  shadowHero.visible=!state.rush&&hypot(x,z)<25.8&&p.h<5;
   if(shadowHero.visible)shadowHero.move(x,z,max(.95,1.88-p.h*.26));
   castShadow(p,quality);
   ringMat.uniforms.time.value=reduced.matches?0:t;
-  slipstream(t,dt,state,reduced.matches);detail.draw(dt,t,p,reduced.matches);
+  detail.draw(dt,t,p,reduced.matches);
   shield(t,p,win||first,reduced.matches);
   for(let i=0;i<aliens.length;i++){
    const e=state.aliens[i],o=aliens[i];o.shade.visible=e.hp>0&&!e.flying;o.root.visible=e.dead<1;
    if(e.dead>=1)continue;
-   o.root.position.set(e.x,e.y,e.z);o.root.rotation.y=e.angle;o.update(t,e);if(o.shade.visible)o.shade.move(e.x,e.z);
+   o.root.position.set(e.x,e.y,e.z);o.root.rotation.set(0,e.angle,0);o.update(t,e);if(o.shade.visible)o.shade.move(e.x,e.z);
   }
+  speedway.draw(t,hero.root,angel?cat.root:null,aliens,reduced.matches);
+  slipstream(t,dt,state,reduced.matches);
   for(let i=0;i<rings.length;i++){
    const r=state.pickups[i],o=rings[i];
    if(!first&&r.taken&&!r.aerial&&o.caught>=0&&t-o.caught<.245){
@@ -383,7 +392,8 @@ export function createRenderer(canvas,state,campaign,view){
   impact=max(0,impact-3.6*dt);
   const high=takeoff*(1-finish);
   const rush=motion*live*clamp((p.boost>0?.82:0)+p.surge*.84+max(0,p.vy)*.035);
-  boostFov+=(rush*6+motion*run*1.7-boostFov)*smooth;
+  const acceleration=state.rush?min(1,state.rush.speed/36):0;
+  boostFov+=(rush*6+motion*run*1.7+acceleration*(first?7:14)-boostFov)*smooth;
   const wantedFov=(first?clamp(90-19*(cam.aspect-.5),70,93):cam.aspect<1?59:52)+boostFov;
   if(Math.abs(wantedFov-cam.fov)>.01){cam.fov=wantedFov;cam.updateProjectionMatrix()}
   if(first){
@@ -406,7 +416,8 @@ export function createRenderer(canvas,state,campaign,view){
     cam.lookAt(end.x,end.y+.32-.43*finish,end.z-6);
    }
   }
-  const strike=sword.closeUp(cam,p,!!state.done,reduced.matches,first,t);
+  const wide=state.rush&&rushCamera(cam,state,first,reduced.matches);
+  const strike=sword.closeUp(cam,p,!!state.done,reduced.matches,first&&!wide,t);
   if(angel){
    cat.root.visible=strike<.35&&(!first||cat.root.position.distanceTo(cam.position)>1.2);
    if(!cat.root.visible)catShade.visible=false
@@ -415,9 +426,9 @@ export function createRenderer(canvas,state,campaign,view){
   finalKey(final?outro:0,reduced.matches);
   universe(t,p.jetpack&&p.z< -49?campaign.earned:-1,final?T.MathUtils.smoothstep(outro,.9,2.24):0,reduced.matches);
   course(t,reduced.matches);lighthouse(t,state,0);shockwave(t,state,reduced.matches);
-  skies(t,p,reduced.matches,terrain,first?view.yaw:null);vista(t,p,reduced.matches);ground(t,p,reduced.matches);direct(p);
+  skies(t,p,reduced.matches,terrain,first?view.yaw:null,!!state.rush);vista(t,p,reduced.matches);ground(t,p,reduced.matches);direct(p);
   if(strike>.48)target.hidden=true;
-  lens.draw(scene,first?1:cam.position.distanceTo(point.set(x,p.y+1,z)),clamp(boostFov/6+1.6*strike*(1-strike)),high,impact*motion)
+  lens.draw(scene,first&&!wide?1:cam.position.distanceTo(point.set(x,p.y+1,z)),clamp(boostFov/6+1.6*strike*(1-strike)),high,impact*motion)
  }
  // Render an enlarged view of the actual sword on demand. Reuse the
  // game's WebGL context so phones don't need a second graphics buffer.
@@ -500,7 +511,7 @@ export function createRenderer(canvas,state,campaign,view){
     if(!reduced.matches)transfers.push({x:origin.x,y:origin.y,z:origin.z,time:elapsed,side:origin.id%2?1.4:-1.4})
    }
    if(kind==='super')shake=.28;
-   const n={won:22,blast:6,pickup:24,power:65,ready:36,jetpack:55,jetjump:22,equip:17,charged:29,super:68,boost:13,hit:12,destroy:33,land:8,hurt:15}[kind]||0;
-   if(n)burst(origin,kind,kind==='pickup'&&origin.aerial?4:n);
+   const n={bonus:9,rush:46,won:22,blast:6,pickup:24,power:65,ready:36,jetpack:55,jetjump:22,equip:17,charged:29,super:68,boost:13,hit:12,destroy:33,land:8,hurt:15}[kind]||0;
+   if(n)burst(origin,kind==='bonus'?'pickup':kind,kind==='pickup'&&origin.aerial?4:n);
  }}
 }

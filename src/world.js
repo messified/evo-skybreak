@@ -1,4 +1,5 @@
 import {rings,enemies,obstacles,spawn,height,jetpad,flightHeight,skyCourse,launchCost,jumpCost} from './layout.js';
+import {boostPad,enterRush,runRush} from './rush.js';
 import {notes} from './tones.js';
 const {hypot,min,max,sin,cos,atan2}=Math;
 export const clamp=(x,a=0,b=1)=>max(a,min(x,b));
@@ -104,7 +105,7 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
  function reset(stage=0){
   if(!Number.isInteger(stage)||stage<0||stage>=notes.length)throw new RangeError('Invalid stage');
   const [x,z]=spawn;
-  Object.assign(state,{time:0,kills:0,points:0,level:1,done:'',player:{x,z,y:height(x,z),vx:0,vz:0,vy:0,h:0,air:false,angle:.12,move:0,stride:0,hp:5,immune:1,hurt:0,cool:0,power:0,equipped:false,jetpack:false,jetJump:false,flight:0,boost:0,thrust:0,bank:0,pitch:0},
+  Object.assign(state,{time:0,kills:0,points:0,bonus:0,laps:0,rush:null,level:1,done:'',player:{x,z,y:height(x,z),vx:0,vz:0,vy:0,h:0,air:false,angle:.12,move:0,stride:0,hp:5,immune:1,hurt:0,cool:0,power:0,equipped:false,jetpack:false,jetJump:false,flight:0,boost:0,thrust:0,bank:0,pitch:0},
    stage,tuned:stage,tuning:0,shock:null,jetpack:{x:jetpad[0],z:jetpad[1],y:height(...jetpad)+1.45,active:false},
    passed:0,gates:skyCourse.map(([x,y,z],i)=>({x,y,z,i,taken:false,stamp:0})),
    pickups:rings.map(([x,z],i)=>{
@@ -222,6 +223,9 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
   for (let k of ['power','immune','hurt','cool','boost','surge','jumpBuffer','slash']) p[k]=max(0,p[k]-dt);
   p.start=max(0,p.start-dt*3.6);p.land=max(0,p.land-dt*3.85);
   advanceShock(dt,p,input.super);
+  if(state.rush){
+   runRush(state,dt,input,onEvent,defeat);return
+  }
   if(p.jetpack&&input.jump&&!p.boost){p.boost=.64;onEvent('boost',p)}
   const moving=hypot(input.x,input.z),oldYaw=p.angle;
   if(p.jetpack)fly(state,p,dt,input);
@@ -314,6 +318,9 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
    if(state.points===jumpCost)onEvent('jumpready',p);
    if(state.points===launchCost){state.jetpack.active=true;onEvent('ready',state.jetpack)}
    if(state.points%5===0){p.power=6;p.hp=min(5,p.hp+1);onEvent('power',p)}
+  }
+  if(!p.jetpack&&!p.air&&dist(p,boostPad(state.stage))<1.48){
+   enterRush(state,onEvent);return
   }
   if(state.jetpack.active&&dist(p,state.jetpack)<1.65)launch(state,p,onEvent);
   // Each stage earns one note at its final gold, after the island and flight.

@@ -425,6 +425,13 @@ export function createVista(scene) {
     taper(x,y,z,r,r*.82,r*.25,pick(lawn),5,.2);
     batch(x,z);
   }
+  // Outcrops just beyond both mirrored versions of the southern track.
+  island(-92,8,62,13,30,{spire:20,falls:true});
+  island(94,3,79,16,35,{natural:true,falls:true});
+  island(19,0,89,12,25,{spire:14,falls:true});
+  island(-20,-3,90,11,22,{natural:true});
+  island(44,11,164,16,29,{spire:19,falls:true});
+  island(-51,4,158,15,34,{natural:true,falls:true});
   for (const geometries of sectors) {
     const merged=mergeGeometries(geometries);
     const mesh=new THREE.Mesh(merged,lit);
@@ -444,6 +451,7 @@ export function createVista(scene) {
     }
   }
   for(const [x,y,z,r] of [
+    [-23,-5,52,15],[40,-7,61,17],[-66,4,130,14],[62,1,130,15],[0,-4,133,18],[6,3,178,18],
     [-43,-13,-39,10],[34,-14,-41,12],[-5,-21,-52,12],
     [-24,-14,-81,8],[30,-13,-103,11],[-31,-12,-124,12],[3,-16,-136,9],
     [24,-8,-156,14],[-18,-9,-164,12],[3,-5,-185,16],

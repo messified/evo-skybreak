@@ -58,6 +58,8 @@ export function scenery(index,spawn){
  for(let i=0;i<550&&props.length<19;i++){
   const angle=random()*2*Math.PI,rad=23*Math.sqrt(random()),r=1.16+random()*.68;
   const x=rad*Math.sin(angle),z=rad*Math.cos(angle);
+  const rampX=path[0][0]>0?-x:x;
+  if(rampX>1&&z>13&&z<21)continue;
   if(Math.hypot(x,z-21)<5||segments.some(([a,b])=>clearance(x,z,a,b)<r+1.86)||
     enemies.some(([a,b])=>Math.hypot(x-a,z-b)<r+.83)||props.some(p=>Math.hypot(x-p.x,z-p.z)<r+p.r+1.38))continue;
   const type=props.length%2?['crystal','tree','spire'][i%3]:main;

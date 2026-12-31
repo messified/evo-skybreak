@@ -78,7 +78,7 @@ export function createSlipstream(scene,packRoot){
   }
   return function tick(t,dt,state,reduced){
     const p=state.player
-    if(reduced||state.done||!p.jetpack||!packRoot.visible){reset();return}
+    if(reduced||state.done||(!p.jetpack&&!state.rush)||!packRoot.visible){reset();return}
     if(length&&(t<sample(0).time||t-sample(0).time>.16))reset()
     const speed=hypot(p.vx,p.vz,p.vy)
     const target=smooth(speed,3.4,9.2)

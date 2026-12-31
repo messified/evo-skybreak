@@ -341,7 +341,7 @@ export function createSky(scene,camera){
       }
       void main(){
         vec2 xy=(v-.5)*vec2(ratio,1.)*zoom;
-        xy+=bank*vec2(xy.y,-xy.x);
+        xy=mat2(cos(bank),-sin(bank),sin(bank),cos(bank))*xy;
         float y=xy.y+.5+slope;
         // Both cloud banks tile at the yaw seam. Keep one planet per orbit.
         float x=xy.x+px+heading*4.8;
@@ -384,7 +384,7 @@ export function createSky(scene,camera){
   plane.renderOrder=-5000
   plane.name='Aurora and the cloud sea'
   scene.add(plane)
-  return (time,p,reduced=false,stage=0,yaw=null)=>{
+  return (time,p,reduced=false,stage=0,yaw=null,racing=false)=>{
     if(current!==stage)changeSky(stage)
     uniforms.ratio.value=camera.aspect
     uniforms.px.value=.0011*camera.position.x
@@ -393,6 +393,12 @@ export function createSky(scene,camera){
     uniforms.drift.value=reduced?0:.00074*time
     uniforms.lift.value=T.MathUtils.smoothstep(camera.position.y,8,27)
     uniforms.bank.value=reduced?0:camera.rotation.z
+    if(racing){
+      const e=camera.matrixWorld.elements;
+      uniforms.heading.value=Math.atan2(-e[8],e[10])/(2*Math.PI);
+      uniforms.slope.value=-.18+Math.asin(T.MathUtils.clamp(e[9],-1,1))*.53;
+      uniforms.bank.value=Math.atan2(e[1],e[5])
+    }
     uniforms.zoom.value=1+(camera.fov-(camera.aspect<1?60:54))*.012
   }
 }

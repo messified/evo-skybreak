@@ -87,11 +87,22 @@ Tap the level name above **Play**, or choose **Levels** from **Pause** or **How 
 
 Each of the seven aliens carries a different note from that island’s scale. Defeat one to hear its note and see the name float above it. A sword sweep or Super Blast can take out several aliens at once. Their notes play in quick succession. The labels still appear when sound is off.
 
+## Ring Rush
+
+Run over the **orange Boost pad** beside the first ring on any island. The track takes care of forward motion and keeps you on the banked turns. Steer left or right to follow the gold, then let the stick center for the straightaways. The track guides you through the vertical loop.
+
+- Tap **Boost** or press **Space** to accelerate. Orange strips and every streak of ten rings also give you a burst of speed.
+- Aim for the aliens on the track. Ramming one counts toward your five-hit armor charge.
+- Gather 20 bonus rings for a heart and six seconds of shield power when you return. Hold back for half a second to leave early.
+- Each lap has 126 rings. Take another lap to try the opposite ring lines and beat your best haul on that island. The gold counter keeps adding up. Only island rings fill the jetpack meter.
+
+Third person alternates a wide view of the loop and a chase view on each pass. First person follows the rotation. With reduced motion enabled, both use a wide view of the loop.
+
 ## How to finish a level
 
 Your first move, jump, slash or blast starts the timer and the alien attacks. Collect gold rings in any order. The map shows aliens in pink and rings in gold. Hold the blast button to aim and fire automatically. Jump over incoming shots.
 
-| Gold rings | What happens |
+| Island rings | What happens |
 | --- | --- |
 | 1 | Your hero puts on the jetpack. |
 | 4 | Jump becomes a higher jet jump. Use the same button. |
@@ -102,7 +113,7 @@ You can launch at eight rings or stay to explore. Takeoff ends the island shield
 
 Push forward and steer left or right. Your hero climbs and dives automatically. Fly through **six blue hoops in order**, then the **giant gold ring**. Each blue hoop gives you a speed boost. If you miss one, steer sideways to line up with the highlighted hoop on the map.
 
-Keep firing at aliens ahead. Their shots briefly slow you down in flight. Boost to avoid the slowdown. For an extra challenge, collect **all 20 gold rings** and defeat **all seven aliens**.
+Keep firing at aliens ahead. Their shots briefly slow you down in flight. Boost to avoid the slowdown. For an extra challenge, collect **all 20 main-route rings** and defeat **all seven aliens**.
 
 ### Light the sword
 
@@ -151,6 +162,7 @@ Open `release/EVO Skybreak.app`. The app is built for the current Mac architectu
 ## Project
 
 - `src/stages.js` defines the twelve routes, flight paths and palettes. `src/layout.js` applies the selected route.
+- `src/rush.js` defines the speedway geometry, movement and pickups. `src/speedway.js` draws the banks, boosts and loop cameras.
 - `src/world.js` runs movement, pickups, shields and combat. Tests are in `test/`.
 - `src/hero.js`, `src/jetpack.js` and `src/aliens.js` contain the characters, flight gear and animation rigs.
 - `src/scarlett.js` and `src/wings.js` add Scarlett to the animated hero rig. `src/charlie.js` and `src/follow.js` draw and animate her companion.

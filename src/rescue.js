@@ -1,4 +1,5 @@
 import {enemies, rings, skyCourse, launchCost} from './layout.js';
+import {trackLength,ringDistances,ambush,boostPad} from './rush.js';
 import {stages} from './stages.js';
 import {notes} from './tones.js';
 import {atFinal} from './world.js';
@@ -10,27 +11,43 @@ const count=(n,max)=>Number.isInteger(n)&&range(n,0,max);
 const position=o=>range(o.x,-32,32)&&range(o.y,-5,48)&&range(o.z,-120,32);
 const flag=v=>typeof v==='boolean';
 
+// Save distance and lane instead of serializing the road or its meshes.
+// Discard held brake input so a resume cannot eject the player.
+function savedLap(r,stage,bonus){
+ const {d,lane,speed,chain,peak,collected,next,burst,targets,fromX,fromZ}=r;
+ if(!range(d,0,trackLength)||!range(lane,-2.43,2.43)||!range(speed,0,43)||
+    !range(burst,0,1)||!count(next,ringDistances.length)||!count(collected,Math.min(next,bonus))||
+    !count(chain,peak)||!count(peak,collected)||!Array.isArray(targets)||targets.length>ambush.length||
+    targets.some(i=>!count(i,enemies.length-1))||new Set(targets).size!==targets.length)return null;
+ const pad=boostPad(stage);
+ if(!Number.isFinite(fromX)||!Number.isFinite(fromZ)||Math.hypot(fromX-pad.x,fromZ-pad.z)>1.5)return null;
+ if(next!==ringDistances.filter(at=>at<=d+.55).length)return null;
+ return {d,lane,speed,chain,peak,collected,next,burst,targets:[...targets],fromX,fromZ,brake:0}
+}
+
 // Keep only durable game data. No input events, shots, target references,
 // settings or page details belong to an interrupted run.
 function snapshot(s){
- const p=s.player;
+ const p=s.player,{stage,tuned,tuning,bonus=0,laps=0}=s;
+ if(!count(stage,notes.length-1)||tuned!==stage||!count(bonus,Number.MAX_SAFE_INTEGER)||!count(laps,Number.MAX_SAFE_INTEGER))return null;
+ const rush=s.rush?savedLap(s.rush,stage,bonus):null;
+ if(s.rush&&(!rush||p.jetpack||p.air||s.passed||tuning))return null;
+ const inBounds=rush?range(p.x,-74,74)&&range(p.y,-5,48)&&range(p.z,10,140):position(p);
  if(s.done||!Number.isFinite(s.time)||s.time<=0||!count(s.passed,skyCourse.length)||
     !Array.isArray(s.pickups)||s.pickups.length!==rings.length||
     !Array.isArray(s.aliens)||s.aliens.length!==enemies.length||
-    !position(p)||!count(p.hp,5)||!p.hp||!count(p.armor,5)||!range(p.power,0,6)||
+    !inBounds||!count(p.hp,5)||!p.hp||!count(p.armor,5)||!range(p.power,0,6)||
     !range(p.flight,0,s.time)||!range(p.h,p.jetpack?-.5:0,48)||!Number.isFinite(p.angle)||
     !flag(p.jetpack)||!flag(p.air)||!flag(p.jetJump))return null;
  if(s.level!==(p.jetpack?2:1)||s.pickups.at(-1).taken||
     s.points!==s.pickups.filter(r=>r.taken).length||
     s.kills!==s.aliens.filter(e=>e.hp===0).length)return null;
- const {stage,tuned,tuning}=s;
- if(!count(stage,notes.length-1)||tuned!==stage)return null;
  if(p.jetpack){
   // The flight controller allows five units of travel behind this pad.
   // Read the saved stage, since the menu may be showing another island.
   const back=(stages[stage].pad?.[1]??-5)+5;
   if(!p.air||s.points<launchCost||Math.abs(p.x)>15||!range(p.z,s.pickups.at(-1).z,back))return null;
- }else if(s.passed!==0||Math.hypot(p.x,p.z)>26)return null;
+ }else if(s.passed!==0||(!rush&&Math.hypot(p.x,p.z)>26))return null;
  if(tuning!==0&&(tuning!==stage+1||!atFinal(s)))return null;
  for(const r of s.pickups){
   if(!position(r)||!flag(r.taken)||!flag(r.inSky??false))return null;
@@ -42,7 +59,7 @@ function snapshot(s){
  }
  const {x,y,z,h,air,angle,hp,armor,power,flight,jetpack,jetJump}=p;
  return {
-  time:s.time,level:s.level,points:s.points,kills:s.kills,passed:s.passed,stage,tuned,tuning,
+  time:s.time,level:s.level,points:s.points,kills:s.kills,passed:s.passed,stage,tuned,tuning,bonus,laps,rush,
   player:{x,y,z,h,air,angle,hp,armor,power,flight,jetpack,jetJump},
   pickups:s.pickups.map(r=>({x:r.x,y:r.y,z:r.z,taken:r.taken,inSky:!!r.inSky})),
   aliens:s.aliens.map(e=>({x:e.x,y:e.y,z:e.z,ox:e.ox,oz:e.oz,oy:e.flying?e.oy:0,
@@ -95,8 +112,8 @@ export function createRescue(getStorage=()=>window.localStorage){
    view.turn(run.camera.yaw,run.camera.pitch-view.pitch)
   }
   // Preserve the object identities already held by the renderer.
-  const {time,level,kills,points,passed,tuned,tuning,player,pickups,aliens}=run;
-  Object.assign(state,{time,level,kills,points,passed,tuned,tuning,done:'',shock:null});
+  const {time,level,kills,points,passed,tuned,tuning,bonus,laps,rush,player,pickups,aliens}=run;
+  Object.assign(state,{time,level,kills,points,passed,tuned,tuning,bonus,laps,rush,done:'',shock:null});
   state.shots.length=0;
   Object.assign(state.player,player,{equipped:points>0,immune:1.5,vx:0,vy:0,vz:0,
    jumpBuffer:0,slash:0,slashTarget:null,boost:0,surge:0,hurt:0,cool:0,move:0,turn:0,start:0,aim:0,

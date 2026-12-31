@@ -374,7 +374,7 @@ body:not([data-mode=play]) #sight,body[data-cut] #sight{display:none}
 #lookStick b{display:grid;place-items:center;color:white;background:radial-gradient(ellipse at 32% 12%,#91fbfa,#0bbacd 45%,#066996 90%);border-color:#c2ffff}
 #lookStick svg{width:66%;height:66%;filter:drop-shadow(0 2px 1px #00304cb0)}
 :is(#stick,#lookStick) span{position:absolute;top:calc(100% + 4px);font-size:clamp(10px,1.45vmin,14px);font-weight:900;letter-spacing:.13em;text-transform:uppercase;text-shadow:0 1px 3px #001635,0 0 4px #001635}
-.touch[data-view=first]:not(.flying){
+.touch[data-view=first]:not(.flying,.racing){
  --fire-size:clamp(50px,calc(var(--pad)*.6),96px);
  --jump-size:clamp(46px,calc(var(--pad)*.5),84px);
  --inward:calc(var(--pad)*1.09);
@@ -383,21 +383,33 @@ body:not([data-mode=play]) #sight,body[data-cut] #sight{display:none}
  --fire-bottom:var(--base);
  --jump-bottom:calc(var(--base) + var(--fire-size) + 12px)
 }
-.touch[data-view=first]:not(.flying) #lookStick{display:grid}
-.touch[data-view=first]:not(.flying) #stick span{display:block}
-.touch[data-view=first]:not(.flying) #attack{width:var(--fire-size);height:var(--fire-size);bottom:var(--fire-bottom);right:calc(var(--thumbR) + var(--fire-inset))}
-.touch[data-view=first]:not(.flying) #jump{width:var(--jump-size);height:var(--jump-size);bottom:var(--jump-bottom);right:calc(var(--thumbR) + var(--jump-inset))}
-.touch[data-view=first]:not(.flying) #super{right:auto;left:var(--thumbL);bottom:calc(var(--base) + var(--pad) + 12px)}
-.touch[data-view=first]:not(.flying) #super.explain:before{left:0;right:auto}
-.touch.lefty[data-view=first]:not(.flying) #attack{right:auto;left:calc(var(--thumbL) + var(--fire-inset))}
-.touch.lefty[data-view=first]:not(.flying) #jump{right:auto;left:calc(var(--thumbL) + var(--jump-inset))}
-.touch.lefty[data-view=first]:not(.flying) #super{left:auto;right:var(--thumbR)}
-.touch.lefty[data-view=first]:not(.flying) #super.explain:before{left:auto;right:0}
+.touch[data-view=first]:not(.flying,.racing) #lookStick{display:grid}
+.touch[data-view=first]:not(.flying,.racing) #stick span{display:block}
+.touch[data-view=first]:not(.flying,.racing) #attack{width:var(--fire-size);height:var(--fire-size);bottom:var(--fire-bottom);right:calc(var(--thumbR) + var(--fire-inset))}
+.touch[data-view=first]:not(.flying,.racing) #jump{width:var(--jump-size);height:var(--jump-size);bottom:var(--jump-bottom);right:calc(var(--thumbR) + var(--jump-inset))}
+.touch[data-view=first]:not(.flying,.racing) #super{right:auto;left:var(--thumbL);bottom:calc(var(--base) + var(--pad) + 12px)}
+.touch[data-view=first]:not(.flying,.racing) #super.explain:before{left:0;right:auto}
+.touch.lefty[data-view=first]:not(.flying,.racing) #attack{right:auto;left:calc(var(--thumbL) + var(--fire-inset))}
+.touch.lefty[data-view=first]:not(.flying,.racing) #jump{right:auto;left:calc(var(--thumbL) + var(--jump-inset))}
+.touch.lefty[data-view=first]:not(.flying,.racing) #super{left:auto;right:var(--thumbR)}
+.touch.lefty[data-view=first]:not(.flying,.racing) #super.explain:before{left:auto;right:0}
 @media(max-aspect-ratio:1/1){
- .touch[data-view=first]:not(.flying){
+ .touch[data-view=first]:not(.flying,.racing){
   --fire-inset:0px;
   --jump-inset:calc(var(--fire-size) + 12px);
   --fire-bottom:calc(var(--base) + var(--pad) + 12px);
   --jump-bottom:calc(var(--fire-bottom) + (var(--fire-size) - var(--jump-size))*.5)
  }
 }
+
+body.racing :is(#super,#attack,#lookStick,#sight,#keys),body.racing #stick span{display:none!important}
+body.touch.racing #jump{
+ width:calc(var(--pad)*.72);height:calc(var(--pad)*.72);right:var(--thumbR);left:auto;bottom:var(--base);
+ background:linear-gradient(#ffb41c,#ec3e26);border:3px solid #fff3be;box-shadow:0 5px #a42c16,0 0 16px #ff8d1dd9
+}
+body.touch.racing #jump svg{width:52%;margin-bottom:18%}
+body.touch.racing #jump:after{content:"BOOST";position:absolute;bottom:15%;font-weight:900;font-size:clamp(10px,calc(var(--pad)*.1),17px);color:white;text-shadow:0 1px 2px #af2513}
+body.touch.racing.lefty #jump{right:auto;left:var(--thumbL)}
+body.racing #jetHud svg{display:none}
+body.racing #jetHud{color:#ffef9b;border-color:#ffd365}
+body.racing #fuel i.lit{background:#ffd650;box-shadow:0 0 5px #ff8608}
