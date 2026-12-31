@@ -255,3 +255,87 @@ test('manual turns during a sidestep take effect immediately and never spring ba
   near(side,1);near(forward,0)
  }
 });
+
+test('near misses on the approaching island alien assist both fire modes without steering Look',()=>{
+ for(const hz of [30,60,120])for(const auto of [false,true]){
+  const view=firstPerson(),world=createWorld(),{state}=world;
+  view.look(-.33);
+  const {yaw,pitch}=view;
+  for(let i=0;i<hz*2&&!state.kills;i++){
+   const input={x:0,z:0,fire:!auto};
+   view.steer(input,false,state,1/hz,true);
+   const target=view.aimShot(input,state,auto);
+   if(i===0){
+    assert.equal(target,state.aliens[0]);
+    assert.equal(input.target,target);
+    assert.equal(input.fire,true)
+   }
+   world.advance(1/hz,input);
+   near(view.yaw,yaw);near(view.pitch,pitch)
+  }
+  assert.equal(state.kills,1);
+  assert.equal(view.aimShot({},state,true),null)
+ }
+});
+
+test('aim favors the centered alien, tolerates small slips and releases on a deliberate turn',()=>{
+ const view=firstPerson(),{state}=createWorld(),p=state.player;
+ const front={x:p.x,y:p.y,z:p.z-9,hp:2},side={x:p.x+1.1,y:p.y,z:p.z-4,hp:2};
+ state.aliens=[side,front];
+ assert.equal(view.aimShot({},state,true),front);
+ const input={x:1,z:0,fire:true};
+ view.steer(input,false,state,1/60);
+ assert.equal(view.aimShot(input,state,false),front);
+ state.aliens=[front];
+ front.x=p.x+1.93;
+ assert.equal(view.aimShot({},state,true),front);
+ assert.equal(firstPerson().inSights(state),null);
+ view.look(-.38);
+ const miss={};
+ assert.equal(view.aimShot(miss,state,true),null);
+ assert.ok(!miss.fire);
+ view.look(.38);
+ assert.equal(view.aimShot({},state,true),null)
+});
+
+test('manual shots cannot snap to a rear attacker or a stale target between physics ticks',()=>{
+ for(const stale of [false,true]){
+  const view=firstPerson(),{state,advance}=createWorld(),p=state.player;
+  const [back,front]=state.aliens;
+  state.aliens=[back,front];
+  Object.assign(back,{x:p.x,y:p.y,z:p.z+3});
+  Object.assign(front,{x:p.x,y:p.y,z:p.z-6,hp:stale?1:0});
+  const input={x:0,z:0,fire:true};
+  view.steer(input,false,state,1/60,true);
+  assert.equal(view.aimShot(input,state,false),stale?front:null);
+  front.hp=0;
+  advance(1/60,input);
+  assert.equal(state.shots[0].target,null);
+  assert.ok(state.shots[0].vz<0)
+ }
+});
+
+test('assist respects trigger release, close passes, flight, Ring Rush and camera switches',()=>{
+ const view=firstPerson(),{state}=createWorld(),p=state.player;
+ const e={x:p.x,y:p.y,z:p.z-5,hp:2};
+ state.aliens=[e];
+ assert.equal(view.aimShot({},state,true),e);
+ assert.equal(view.aimShot({},state,false),null);
+ e.x=p.x+1.47;
+ assert.equal(view.aimShot({},state,true),null);
+ Object.assign(e,{x:p.x+.86,z:p.z-.18});
+ assert.equal(view.aimShot({},state,true),null);
+ Object.assign(e,{x:p.x,z:p.z-5});
+ for(const key of ['jetpack','slash','surge']){
+  p[key]=1;
+  const input={fire:true};
+  assert.equal(view.aimShot(input,state,true),null);
+  assert.deepEqual(input,{fire:true});p[key]=0
+ }
+ state.rush={};
+ assert.equal(view.aimShot({},state,true),null);
+ state.rush=null;view.toggle();
+ const third={fire:true};
+ assert.equal(view.aimShot(third,state,false),null);
+ assert.deepEqual(third,{fire:true})
+});

@@ -9,9 +9,9 @@ const eyeHeight=1.57,alienCenter=1.12;
 export function createView(){
  // First person is an explicit choice for this play session only.
  let first=false,yaw=0,pitch=-.095,yawSpeed=0;
- let focus=null,manual=0,restPitch=pitch;
+ let focus=null,lock=null,manual=0,restPitch=pitch;
  function release(){
-  focus=null;manual=yawSpeed=0
+  focus=lock=null;manual=yawSpeed=0
  }
  function reset(){release();yaw=0;pitch=restPitch=-.095}
  function toggle(){release();first=!first}
@@ -52,13 +52,20 @@ export function createView(){
    yawSpeed=(yawSpeed+frequency*correction*step)*decay
   }
  }
+ function canAssist({player:p,rush,done}){
+  return first&&!rush&&!done&&!p.jetpack&&!p.slash&&p.surge<.4
+ }
  function track(state){
-  const p=state.player;
+  // Start held-fire tracking on the same alien as the Look stick.
+  const p=state.player,centered=inSights(state);
+  // At arm's length the bolt can bend without spinning the camera.
+  if(centered)return hypot(centered.x-p.x,centered.z-p.z)<1.25?null:centered;
   let best=null,score=Infinity;
   for(const e of state.aliens){
    if(!e.hp)continue;
    const dx=e.x-p.x,dz=e.z-p.z,d=hypot(dx,dz);
    if(d<1.25||d>=groundRange)continue;
+   if(Math.abs(atan2(e.y+alienCenter-p.y-eyeHeight,d)-pitch)>.45)continue;
    const off=Math.abs(wrap(atan2(dx,-dz)-yaw));
    // Keep the current target through small side steps. Moving the stick
    // alone must never select a new target or turn us toward a flanker.
@@ -69,30 +76,47 @@ export function createView(){
   }
   return best
  }
- // Only fire along the player's sight line. Allow a small margin around
- // the alien for thumb jitter, without rotating the camera toward it.
+ // Score in the camera's sight plane so pitch, diagonals and strafing
+ // get the same assistance. Give an existing lock a small release margin.
  function inSights(state){
   const p=state.player;
-  if(!first||p.jetpack||p.slash||p.surge>=.4)return null;
+  if(!canAssist(state))return null;
   const c=cos(pitch),s=sin(pitch);
-  let nearest=null,depth=Infinity;
+  let best=null,score=Infinity;
   for(const e of state.aliens){
    if(e.hp<=0)continue;
    const dx=e.x-p.x,dz=e.z-p.z;
    if(hypot(dx,dz)>=groundRange)continue;
    const [side,back]=relative(dx,dz),dy=e.y+alienCenter-p.y-eyeHeight;
    const ahead=dy*s-back*c;
-   if(back>=0||ahead<=0||ahead>=depth)continue;
-   if(hypot(side,dy*c+back*s)>.85+ahead*.055)continue;
-   depth=ahead;nearest=e
+   if(back>=0||ahead<=0)continue;
+   const held=e===lock;
+   const miss=hypot(side,dy*c+back*s);
+   // Body radius plus about six degrees. Cap the angle at point-blank
+   // range so passing an alien can't grab one beside the player.
+   const radius=min(.6*ahead,.85+ahead*(held ? .14 : .10));
+   if(miss>radius)continue;
+   const cost=miss/radius+.014*ahead-(held ? .1 : 0);
+   if(cost<score){best=e;score=cost}
   }
-  return nearest
+  return best
+ }
+ function aimShot(input,state,auto){
+  if((!auto&&!input.fire)||!canAssist(state)){
+   lock=null;return null
+  }
+  // Resolve after steering. Manual Look always owns the camera, even
+  // while the shot tracks a moving target.
+  lock=input.target??inSights(state);
+  if(lock&&!input.fire)input.fire=input.auto=true;
+  if(input.fire)input.target=lock;
+  return lock
  }
  function steer(input,airborne,state,dt=0,looking=false){
   if(!first)return;
   if(airborne){release();input.bearing=PI;return}
   manual=max(0,manual-dt);
-  focus=state&&input.fire&&!looking&&!manual?track(state):null;
+  focus=state&&input.fire&&!looking&&!manual&&canAssist(state)?track(state):null;
   let tilt=restPitch;
   if(focus){
    // Compensate for the distance we travel during the camera easing.
@@ -123,5 +147,5 @@ export function createView(){
   yaw=0
  }
  return {get first(){return first},get yaw(){return yaw},get pitch(){return pitch},
-  reset,release,toggle,turn,look,lookStick,drag,inSights,steer,relative,flightPitch}
+  reset,release,toggle,turn,look,lookStick,drag,inSights,aimShot,steer,relative,flightPitch}
 }

@@ -268,19 +268,20 @@ export function createWorld(onEvent=()=>{},{manualTuning=false}={}){
   }
   advanceBlade(p,input);
   let nearest=null,near=p.jetpack?18:groundRange;
-  // Prefer a target in front of the sights. Keep the original automatic
-  // defense against flankers if there is no one ahead.
-  let best=Infinity;
-  for(const e of state.aliens){
-   if(!e.hp||(p.jetpack&&e.z>=p.z+2))continue;
-   const d=dist(e,p);
-   if(d>=near)continue;
-   const score=input.bearing==null?d:d+(facing(p,e,input.bearing)<.55*d?near:0);
-   if(score<best){nearest=e;best=score}
-  }
-  // Use the same live target as the camera, including during a strafe.
+  // First-person shots carry a target or an explicit miss. The other
+  // modes keep their existing nearest-alien targeting.
   const validTarget=input.target?.hp>0&&!p.jetpack&&dist(input.target,p)<near;
   if(validTarget)nearest=input.target;
+  else if(input.target===undefined||p.jetpack){
+   let best=Infinity;
+   for(const e of state.aliens){
+    if(!e.hp||(p.jetpack&&e.z>=p.z+2))continue;
+    const d=dist(e,p);
+    if(d>=near)continue;
+    const score=input.bearing==null?d:d+(facing(p,e,input.bearing)<.55*d?near:0);
+    if(score<best){nearest=e;best=score}
+   }
+  }
   // A shot queued before a physics step must not retarget a flanker
   // if the alien under the crosshairs has died or moved out of range.
   if(input.fire&&(!input.auto||validTarget)&&p.cool<=0&&p.surge<.4){

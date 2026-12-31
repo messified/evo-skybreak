@@ -566,7 +566,7 @@ function controlText(){
  const ground=view.first&&(mode==='home'||!state.player.jetpack);
  if(touch()){
   const move='Move with the <b>'+(lefty?'right':'left')+' stick</b>. ';
-  const aim=ground?'Aim with the <b>'+(lefty?'left':'right')+' stick</b>. Keep your thumb on it to fire automatically at aliens in the crosshairs. ':'';
+  const aim=ground?'Aim with the <b>'+(lefty?'left':'right')+' stick</b>. Keep your thumb on it to auto-fire. Aim near an alien and the crosshairs turn gold. ':'';
   return move+aim+'Tap the <b>arrows</b> to jump or boost. Hold <b>⚡</b> to fire. Swipe from <b>⚡</b> to swing your sword.'
  }
  return 'Move with <b>'+(lefty?'IJKL':'WASD')+'</b>. '+(ground?'Drag or use <b>← →</b> to turn. ':'')+'Press <b>Space</b> to jump or boost. Hold <b>F</b> to fire. Press <b>E</b> to swing your sword and <b>V</b> to switch view.'
@@ -766,10 +766,9 @@ function loop(now){
   const n=max(1,Math.ceil(dt*60));
   if(state.rush&&state.rush.d>trackLength-21)view.reset();
   if(!state.rush)view.steer(input,state.player.jetpack,state,dt,head!==null||looking!==null);
-  // Resolve auto-fire after steering so it can never pull the camera.
-  const target=head&&!input.fire&&!slash&&!superQueued&&!blasts.size?view.inSights(state):null;
+  const auto=head&&!slash&&!superQueued&&!blasts.size;
+  const target=view.aimShot(input,state,auto);
   $('sight').classList.toggle('locked',!!target);
-  if(target){input.target=target;input.fire=true;input.auto=true}
   input.super=superQueued;
   for(let i=0;i<n;i++){
    const swing=state.player.slash;

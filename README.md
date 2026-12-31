@@ -39,7 +39,7 @@ Play starts in **third person**. Tap **First person** in the top corner or press
 
 In first person, use **Move** to run or sidestep and **Look** to turn or look up and down. Hold Move forward to run where you look. Ease Look toward the center to slow your turn. Release it to keep your heading.
 
-**Two-thumb firing** works on the island. Keep your thumb on Look and aim at a nearby alien. The crosshairs turn gold and the blaster fires automatically. Rest your thumb in the center to hold your aim. Look away or lift your thumb to stop firing. You can still hold ⚡ to fire manually or swipe from it to swing your sword.
+**Two-thumb firing** works on the island. Keep your thumb on Look and point toward a nearby alien to fire automatically. The crosshairs turn gold when aim assist catches a target. The blaster favors the alien closest to your sights and keeps a little leeway as it moves. This also helps manual shots with ⚡, F or the mouse. Rest your thumb in the center to hold your aim. Look away or lift your thumb to stop firing. You can still hold ⚡ to fire manually or swipe from it to swing your sword.
 
 In flight the camera lines up with the course and follows the climb. The victory shot pulls back to show your hero.
 
