@@ -89,18 +89,20 @@ Each alien reveals a different note from the island’s scale when defeated. Its
 
 ### Flight helmets
 
-EVO and Scarlett wear a helmet during Ring Rush, jet jumps and jetpack flight. In third person, the helmet uses your armor and glow colors. In first person, the visor shows your current speed and either altitude or boost status. Land or finish the lap to restore your character’s usual look.
+Hit the Ring Rush pad, jet jump or boost in flight to see the helmet fold over EVO’s or Scarlett’s hair. The guards rise, the crown closes and the chrome visor slides down. The plates use your armor and glow colors. The visor reflects a stylized horizon tinted by each island’s sky and ground. In first person, the rim and speed display slide into place while the center stays clear.
+
+The helmet opens as you slow down or land. Boost again while it’s opening and it closes from that position. Reduce Motion skips the transition. To try it before a run, open **Customize**, tap **Helmet** and drag to turn. Tap again to open the helmet. The preview doesn’t change when the helmet activates in play.
 
 ## Ring Rush
 
-Run over the **orange Boost pad** beside the first ring on any island. The track takes care of forward motion and keeps you on the banked turns. Steer left or right to follow the gold, then let the stick center for the straightaways. The track guides you through the vertical loop.
+Run to the gold sportbike on the **orange Boost pad** beside the first ring on any island. Your rider hops on automatically, stows the jetpack and leans into the banked turns. The bike takes care of forward motion. Steer left or right to follow the gold, then let the stick center for the straightaways. The track guides you through the vertical loop.
 
 - Tap **Boost** or press **Space** to accelerate. Orange strips and every streak of ten rings also give you a burst of speed.
 - Aim for the aliens on the track. Ramming one counts toward your five-hit armor charge.
 - Gather 20 bonus rings for a heart and six seconds of shield power when you return. Hold back for half a second to leave early.
 - Each lap has 126 rings. Take another lap to try the opposite ring lines and beat your best haul on that island. The gold counter keeps adding up. Only island rings fill the jetpack meter.
 
-Third person alternates a wide view of the loop and a chase view on each pass. First person follows the rotation. With reduced motion enabled, both use a wide view of the loop.
+The twin exhausts sit under the tail and glow during boosts. Third person alternates a wide view of the loop and a chase view on each pass. First person puts you behind the bars with a speed gauge and follows the rotation. With reduced motion enabled, both use a wide view of the loop.
 
 ## How to finish a level
 
@@ -166,7 +168,7 @@ Open `release/EVO Skybreak.app`. The app is built for the current Mac architectu
 ## Project
 
 - `src/stages.js` defines the twelve routes, flight paths and palettes. `src/layout.js` applies the selected route.
-- `src/rush.js` defines the speedway geometry, movement and pickups. `src/speedway.js` draws the banks, boosts and loop cameras.
+- `src/rush.js` defines the speedway geometry, movement and pickups. `src/speedway.js` draws the banks, boosts and loop cameras. `src/bike.js` builds the sportbike, wheels and cockpit.
 - `src/world.js` runs movement, pickups, shields and combat. Tests are in `test/`.
 - `src/hero.js`, `src/helmet.js`, `src/jetpack.js` and `src/aliens.js` contain the characters, flight gear and animation rigs.
 - `src/scarlett.js` and `src/wings.js` add Scarlett to the animated hero rig. `src/charlie.js` and `src/follow.js` draw and animate her companion.

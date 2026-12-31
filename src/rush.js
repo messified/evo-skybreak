@@ -86,7 +86,7 @@ export const goldTotal=s=>s.points+s.bonus;
 export function enterRush(s,emit){
  const p=s.player;
  const targets=s.aliens.filter(a=>a.hp>0).slice(0,ambush.length).map(a=>a.id);
- s.rush={d:0,lane:0,speed:8,chain:0,peak:0,collected:0,next:0,burst:0,brake:0,targets,
+ s.rush={d:0,lane:0,lean:0,speed:8,chain:0,peak:0,collected:0,next:0,burst:0,brake:0,targets,
   fromX:p.x,fromZ:p.z};
  s.shots.length=0;
  Object.assign(p,{slash:0,slashTarget:null,aim:0,turn:0,air:false,jetJump:false,jumpBuffer:0,h:0,land:0,cool:0});
@@ -115,12 +115,18 @@ export function runRush(s,dt,input,emit,defeat){
  r.speed+=(pace-r.speed)*(1-exp(-dt*(slow<1?6:3)));
  r.d=min(trackLength,r.d+r.speed*dt);
  if(rails.some(d=>before<d&&r.d>=d)){r.burst=1;emit('boost',p)}
- // Center the runner through the inversion so the lateral controls never
+ // Center the bike through the inversion so the lateral controls never
  // reverse or send them off the ring line during the camera pullback.
  const guide=smooth((r.d-loopStart+12)/10)*smooth((loopEnd+10-r.d)/10);
  const aim=min(1,max(-1,input.x))*2.42*ramp*slow*(1-guide);
  r.lane+=(aim-r.lane)*(1-exp(-dt*10));
  const frame=roadFrame(r.d,side),pos=roadPoint(frame,r.lane);
+ // Look through the bend and lean toward the next lane. Keep the
+ // wheels on the bank by rotating around the contact line, not the seat.
+ const ahead=roadFrame(r.d+5,side).forward;
+ const turn=ahead.dot(frame.right);
+ const lean=Math.tanh(3.1*turn+.42*(aim-r.lane))*.5*ramp*slow;
+ r.lean+=(lean-r.lean)*(1-exp(-dt*9));
  const align=1-smooth(r.d/6);
  pos.x+=(r.fromX-side*entryX)*align;pos.z+=(r.fromZ-17)*align;
  p.vx=(pos.x-p.x)/dt;p.vy=(pos.y-p.y)/dt;p.vz=(pos.z-p.z)/dt;

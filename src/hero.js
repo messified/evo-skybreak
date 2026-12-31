@@ -12,7 +12,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 const V=(x,y,z)=>new T.Vector3(x,y,z), PI=Math.PI, TAU=PI*2
 const black=0x140e1a, rubber=0x241f36, skin=0xffbe8e, light=0x35ffff
-const paint=0, gloss=1, pearl=2, fire=3, flat=4, flesh=5, enamel=6, conduit=7, blade=8
+const paint=0, gloss=1, pearl=2, fire=3, flat=4, flesh=5, enamel=6, conduit=7, blade=8, chrome=10
 // Negative detail codes label existing geometry inside a joint's batch.
 // The hair UVs and skin heights occupying this channel are nonnegative.
 const frame=-1,accent=-2,roots=-3,browTint=-4,complexion=-5,regalia=-6,gemstone=-7,iris=-8
@@ -29,8 +29,21 @@ const windShader=`
     return (finish>6.5 && details.y>level)||(details.x==${frame}. && glasses.a<0.)
       ||(details.x<=${regalia}. && scarlett<.5);
   }
+  // Press only the outer volume of the hairstyle under the closing plates.
+  // The hairline and roots stay in place, including during a reversal.
+  #ifdef HELMET_HAIR
+  uniform float tuckHair;
+  vec3 underShell(vec3 p){
+    vec3 center=vec3(0.,9.,-5.);
+    vec3 delta=p-center;
+    float radius=length(delta/vec3(168.,195.,160.));
+    return center+delta*mix(1.,1./max(1.,radius),tuckHair);
+  }
+  #else
+  vec3 underShell(vec3 p){return p;}
+  #endif
   vec3 comb(vec3 p,float kind,float u){
-    if(abs(kind-3.)>.1)return p;
+    if(abs(kind-3.)>.1)return underShell(p);
     float phase=wind.w+pigment.x*6.28-2.4*u;
     float strength=u*u*(.37+.63*smoothstep(-115.,400.,p.y));
     vec2 wave=vec2(sin(phase),cos(phase*.81+1.3));
@@ -41,18 +54,28 @@ const windShader=`
       p.x+=sway*(.5*wind.y+wave.x*(14.+.06*wind.x));
       p.y+=sway*(.46*wind.z+wave.y*11.+.31*wind.x);
       p.z+=sway*(-.88*wind.x+wave.y*12.);
-      return p;
+      return underShell(p);
     }
     float pull=wind.x*(1.+pigment.y*.36);
     p.x+=strength*(wind.y+wave.x*(4.+pull*.16));
     p.y+=strength*(wind.z+wave.y*(4.+pull*.12)-.37*pull);
     p.z+=strength*(-pull+wave.x*6.);
-    return p;
+    return underShell(p);
   }`
+// The liner is opaque behind the hair before this blend begins. Both
+// outlines and highlights fade together, with no exposed scalp in between.
+const hairBlend=`
+  #ifdef HELMET_HAIR
+    uniform float hairOpacity;
+    #define SURFACE_ALPHA hairOpacity
+  #else
+    #define SURFACE_ALPHA 1.
+  #endif
+`
 function surface() {
   const dyes=Object.fromEntries(lookParts.map(name=>[name,{value:new T.Vector4(0,0,0,0)}]))
   return new T.ShaderMaterial({
-    uniforms:{...dyes,scarlett:{value:0},impact:{value:0},charge:{value:new T.Vector4()},ion:{value:new T.Vector3()},wind:{value:new T.Vector4()}},
+    uniforms:{...dyes,skyTint:{value:new T.Color(0xc9f0ff)},groundTint:{value:new T.Color(0x159776)},scarlett:{value:0},impact:{value:0},charge:{value:new T.Vector4()},ion:{value:new T.Vector3()},wind:{value:new T.Vector4()}},
     defaultAttributeValues:{strandAxis:[0,1,0]},
     vertexShader:`
       ${windShader}
@@ -94,14 +117,35 @@ function surface() {
           }
         }
         vN=normalMatrix*normal;
+        if(finish==${chrome}.){
+          // Continuous lens curvature, independent of the faceted edge trim.
+          art.x=position.z;
+          vN=normalMatrix*normalize(vec3(position.x,(position.y-141.)*.83,position.z-12.));
+        }
         vec4 pp=modelViewMatrix*vec4(comb(position,finish,details.y),1.);
         vP=pp.xyz; gl_Position=projectionMatrix*pp;
       }`,
     fragmentShader:`
+      ${hairBlend}
       uniform float impact,scarlett;
       uniform vec4 charge,armor,hair,glow;
       varying vec3 flow;
-      uniform vec3 ion;
+      uniform vec3 ion,skyTint,groundTint;
+      // An analytic environment in world space keeps the horizon level as
+      // the pilot banks, with no extra scene renders on mobile.
+      vec3 mirrorLens(vec3 ref,float edge){
+        vec3 r=ref*mat3(viewMatrix);
+        float h=r.y+.014*sin(r.x*6.+r.z*4.)+.007*sin(r.z*13.);
+        float blur=clamp(.58*fwidth(h),.014,.13);
+        vec3 sky=mix(vec3(.98)+skyTint*.10,vec3(.22,.31,.42)+skyTint*.18,smoothstep(.015,.55,h));
+        vec3 ground=mix(vec3(.044,.064,.11),vec3(.76,.81,.89)+groundTint*.18,smoothstep(.02,.75,-h));
+        vec3 c=mix(ground,sky,smoothstep(-blur,blur,h));
+        float strip=abs(r.x+.39*r.y-.52*r.z);
+        c+=vec3(.84,.89,1.)*(1.-smoothstep(.028,.074+blur,strip))*.72;
+        c+=vec3(.56,.64,.78)*(1.-smoothstep(.01,.028+blur,abs(strip-.13)));
+        c+=vec3(1.,.96,.87)*pow(max(0.,dot(r,normalize(vec3(6.,10.,4.)))),48.);
+        return mix(c,vec3(.92,.97,1.),.85*edge*edge);
+      }
       varying vec3 vN,vC,vP;
       varying float kind;
       varying vec2 art;
@@ -282,6 +326,9 @@ function surface() {
             c+=vec3(.12,.082,.061)*exp2(-5.*dot(cheek,cheek));
           }
         }
+        else if(kind>9.5){
+          c=mix(vC,mirrorLens(ref,edge),smoothstep(20.,90.,art.x));
+        }
         else if(kind>8.5){c=turquoise(art);}
         else if(kind>6.5){
           // Charged inlays have a white ceramic center and a saturated edge.
@@ -311,7 +358,7 @@ function surface() {
           }
         }
         c=mix(c,vec3(1.,.70,.56),impact*.72);
-        gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(2.2)),1.);
+        gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(2.2)),SURFACE_ALPHA);
         #include <colorspace_fragment>
       }`
   })
@@ -385,11 +432,11 @@ export function createHero(){
     add(o,new T.TubeGeometry(curve,ns||Math.max(coords.length,5),r,6),col,k,role)
   }
   // Elliptical lofts. Rows define y, width, depth, forward and lateral offset.
-  function shell(o,rows,col=0xffffff,k=pearl,N=12,phase=0,warp=null){
+  function shell(o,rows,col=0xffffff,k=pearl,N=12,phase=0,warp=null,half=0){
     const positions=[],idx=[]
     rows.forEach(([y,w,d,z=0,x=0],i)=>{
       for(let j=0;j<N;j++){
-        const a=TAU*j/N, dv=Math.cos(a),du=Math.sin(a)
+        const a=half?PI*(j/(N-1)+(half<0?1:0)):TAU*j/N, dv=Math.cos(a),du=Math.sin(a)
         const p=[x+w*du,y,z+d*dv]
         if(warp)warp(p,i,du,dv)
         positions.push(...p)
@@ -606,7 +653,7 @@ export function createHero(){
     chest,pelvis,limbs,node,add,ball,box,pipe,shell,sticker,oval,
     paint,pearl,fire,flat,flesh,enamel,conduit,blade,frame,roots,browTint,complexion,regalia,gemstone,iris
   })
-  const helmet=createHelmet({chest,node,pipe,ball,box,shell,pearl,gloss,flat,accent})
+  const helmet=createHelmet({chest,node,batches,pipe,ball,box,shell,pearl,gloss,flat,accent,chrome})
   const ink=new T.ShaderMaterial({
     side:T.BackSide,
     uniforms:mat.uniforms,
@@ -636,12 +683,22 @@ export function createHero(){
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p+normal*size,1.);
       }`,
     fragmentShader:`
+      ${hairBlend}
       varying vec3 lineColor;
       void main(){
-        gl_FragColor=vec4(lineColor,1.);
+        gl_FragColor=vec4(lineColor,SURFACE_ALPHA);
         #include <colorspace_fragment>
       }`
   })
+  const tuckHair={value:0},hairOpacity={value:1}
+  function hairPass(base){
+    const pass=base.clone()
+    pass.defines={HELMET_HAIR:1}
+    pass.uniforms={...base.uniforms,tuckHair,hairOpacity}
+    pass.transparent=true
+    return pass
+  }
+  const hairMat=hairPass(mat),hairInk=hairPass(ink)
   for(const [o,pieces] of batches){
     if(!pieces.length)continue
     if(o===scarlett.hair)for(const piece of pieces){
@@ -654,9 +711,11 @@ export function createHero(){
       suits.push({geo,split,count:geo.attributes.position.count})
       geo.setDrawRange(0,split)
     }
-    const mesh=new T.Mesh(geo,mat)
-    o.add(mesh)
-    if(o!==eyes&&o!==scarlett.eyes)o.add(new T.Mesh(geo,ink))
+    const isHair=o===evo.hair||o===scarlett.hair
+    if(isHair)o.name='Hair'
+    o.add(new T.Mesh(geo,isHair?hairMat:mat))
+    if(o!==eyes&&o!==scarlett.eyes)o.add(new T.Mesh(geo,isHair?hairInk:ink))
+    if(o===helmet.root)helmet.bind(geo,mat,ink)
     for(const piece of pieces)piece.dispose()
   }
   batches.clear()
@@ -673,11 +732,12 @@ export function createHero(){
   }
   const {sin,cos,exp,atan2,acos,tanh}=Math
   const {lerp,clamp,smoothstep}=T.MathUtils
+  const inverseHip=new T.Quaternion()
   let lastArmor=0,chargedAt=-10,previousTime=-10,windLag=0,lean=0,liftLag=0
   function update(t,{
     move=0,stride=0,air=false,h=1,vy=0,attack=0,hurt=0,victory=false,menu=false,
     jetpack=false,armor=0,surge=0,turn=0,land=0,start=0,bank=0,thrust=0,aim=0,
-    dt=1/60,reduced=false,slash=0,slashDir=1,helmeted=false
+    dt=1/60,reduced=false,slash=0,slashDir=1,seal=0,riding=false
   }={}){
     const fly=jetpack&&!victory,jump=air&&!fly&&!victory
     const secondary=reduced ? .26 : 1
@@ -764,15 +824,21 @@ export function createHero(){
       head.rotation.x+=pose*(.17-.39*open)
       hair.rotation.x-=pose*open*.19
     }
-    // The whole head subtree (including hair, glasses and earrings) is
-    // replaced as one unit and the fitted shell inherits the head pose.
-    helmet.visible=helmeted&&!victory
-    head.visible=!helmet.visible
-    if(helmet.visible){
-      helmet.position.copy(head.position)
-      helmet.scale.copy(head.scale)
-      helmet.quaternion.copy(head.quaternion)
+    // Sit above the saddle and fold forward at the waist. Counter-rotate
+    // the neck so both pilots look up the track instead of into the tank.
+    if(riding){
+      const crouch=.68+.09*thrust
+      pelvis.position.set(0,550,-179)
+      pelvis.rotation.set(0,0,0)
+      chest.position.y=15
+      chest.rotation.set(crouch,0,0)
+      head.rotation.set(.09-crouch,0,0)
     }
+    const closure=victory?0:seal
+    tuckHair.value=T.MathUtils.smoothstep(closure,.26,.66)
+    hairOpacity.value=1-T.MathUtils.smoothstep(closure,.52,.73)
+    hair.visible=hairOpacity.value>0
+    helmet.pose(head,closure)
     const blink=Math.pow(Math.max(0,cos(1.73*t-2.3+.17*sin(2*t))),240)*(1-hit)
     eyes.scale.y=1-.93*blink
     eyes.visible=blink<.77
@@ -782,6 +848,19 @@ export function createHero(){
     const step=((stride/TAU)%1+1)%1*12
     for(const {s,arm,fore,hip,knee,boot} of limbs){
       if(star)arm.position.x=s*(122-12*pose)
+      if(riding){
+        // Bring each knee forward around the tank, then fold back to the
+        // footrest. Scarlett's longer leg requires a deeper knee angle.
+        const shin=star ? .84 : .415
+        // Cancel the thigh spread to keep each shin parallel to the chassis.
+        hip.rotation.set(star?-1.17:-.92,0,s*(star?.69:.73),'XZY')
+        knee.rotation.set(shin,0,0)
+        knee.quaternion.premultiply(inverseHip.copy(hip.quaternion).invert())
+        boot.rotation.set(.11-shin,s*.07,0,'XZY')
+        arm.rotation.set((star?-.6:-.73)-chest.rotation.x,0,s*(star?.31:.11),'XZY')
+        fore.rotation.set(star?-.68:-.46,0,-s*.09)
+        continue
+      }
       const phase=step+(s<0?6:0)
       const reach=s<0?hit:0
       const swing=run*s*sin(stride-.15)
@@ -859,5 +938,9 @@ export function createHero(){
     }
   }
   update(0)
-  return {root,chest,hand:limbs.find(l=>l.s===-1).fore,update,setLook}
+  function setEnvironment({sky,grass}){
+    mat.uniforms.skyTint.value.setHex(sky[1])
+    mat.uniforms.groundTint.value.setHex(grass[0])
+  }
+  return {root,chest,hand:limbs.find(l=>l.s===-1).fore,update,setLook,setEnvironment}
 }

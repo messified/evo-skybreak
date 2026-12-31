@@ -425,7 +425,9 @@ body[data-hero=scarlett] #visor{color:#ffa5e1}
 #visor:not([hidden])~#keys{display:none}
 @media(max-height:430px){#speedReadout{width:136px;padding:.27em 1em max(7px,env(safe-area-inset-bottom));font-size:10px}}
 @media(max-width:480px){#speedReadout{width:32vw;padding-inline:4px;font-size:10px}}
-@media(prefers-reduced-motion:no-preference){
- #visor{animation:seal .22s ease-out}
- @keyframes seal{from{opacity:0;transform:scale(1.13)}to{opacity:1;transform:scale(1)}}
-}
+/* The visor tracks the mechanical hinge even if thrust reverses mid-fold. */
+#visor{opacity:clamp(0,calc(var(--seal)*3),1)}
+#visor use{transform-box:view-box}
+#visor use:first-of-type{transform:translateX(calc((var(--seal) - 1)*8%))}
+#visor use:last-of-type{transform:translateX(calc(100% + (1 - var(--seal))*8%)) scaleX(-1)}
+#speedReadout{translate:0 calc((1 - var(--seal))*130%);opacity:clamp(0,calc(var(--seal)*2.5 - .75),1)}

@@ -53,10 +53,11 @@ export function createSword(scene,hero){
  const down=v(0,-1,0),out=v(0,0,1),wrist=v(0,-145,8);
  const rest=v(),held=v(),q0=new T.Quaternion(),q1=q0.clone(),inv=q0.clone();
  const target=v(),look=v();
- function equip(t,p,win,tuned){
+ function equip(t,p,win,tuned,riding=false){
   const age=.42-p.slash,cut=2*smooth(age,.074,.246)-1;
   const draw=win?0:smooth(age,.005,.077)*smooth(p.slash,.005,.118);
-  mount.visible=true;hero.root.visible=true;pov.visible=false;
+  mount.visible=!riding;hero.root.visible=true;pov.visible=false;
+  if(riding){arc.visible=false;return}
   blade.userData.update(t,draw,tuned);
   // Mount just outside the jetpack while leaving the thrusters clear.
   rest.set(-294,275,p.equipped?-296:-157);

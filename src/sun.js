@@ -43,8 +43,8 @@ export function createSunShadow(scene,renderer,hero){
  const pos=mesh.geometry.attributes.position;
  mesh.frustumCulled=false;mesh.renderOrder=-2;scene.add(mesh);
  const saved=new T.Color();
- return (p,quality)=>{
-  mesh.visible=p.h<4.5&&quality>.72;
+ return (p,quality,riding)=>{
+  mesh.visible=!riding&&p.h<4.5&&quality>.72;
   if(!mesh.visible)return;
   const y=p.y+1.16;
   light.position.set(p.x+6,y+10,p.z+4);

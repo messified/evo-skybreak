@@ -1,6 +1,5 @@
 import {createWorld,clamp,flightTarget} from './world.js';
 import {boostPad,rushSide,trackLength,goldTotal} from './rush.js';
-import {helmetOn} from './helmet.js';
 import {createEffects,musicLevel} from './effects.js';
 import {createView} from './view.js';
 import {createRenderer} from './render.js';
@@ -30,7 +29,7 @@ const finaleDuration=4.8,strumAt=1.42;
 const world=createWorld((kind,origin)=>{
  display?.event(kind,origin);effect(kind,origin);
  if(kind==='rush'){
-  restLook();view.release();hint('Steer for rings. Ram aliens!',2.4,'Ring Rush · Lap '+(state.laps+1))
+  restLook();view.release();hint('Ride through rings and aliens!',2.4,'Ring Rush · Lap '+(state.laps+1))
  }
  if(kind==='return'){
   view.reset();restLook();
@@ -421,11 +420,13 @@ function rushMeter(r){
 function hud(){
  const p=state.player,s=4.6,r=state.rush;
  const visor=$('visor');
- visor.hidden=!view.first||!helmetOn(state);
+ const seal=display.seal;
+ visor.hidden=!view.first||seal===0;
  if(!visor.hidden){
+  visor.style.setProperty('--seal',String(seal));
   const speed=r?r.speed:Math.hypot(p.vx,p.vy,p.vz);
   const mph=String(Math.round(speed*2.237));
-  const info=r?r.burst?'Boost':'Ring Rush':'Alt '+Math.round(p.y)+' m';
+  const info=r?r.burst?'Boost':'Ring Rush':p.jetpack||p.jetJump?'Alt '+Math.round(p.y)+' m':'Speed';
   if($('flightInfo').textContent!==info)$('flightInfo').textContent=info;
   if($('velocity').textContent!==mph){
    $('velocity').textContent=mph;
@@ -637,7 +638,7 @@ function pause(reopen=false,welcome=reopen){
   return
  }
  if(state.rush){
-  modal(chapter(),'Ring Rush','<p>Line up with aliens to knock them out. Chain <b>10 rings</b> to boost. Collect <b>20</b> in a lap for a shield.</p>'+controls(),'Resume',resume,true);
+  modal(chapter(),'Ring Rush','<p>Steer your bike into aliens to knock them out. Chain <b>10 rings</b> to boost. Collect <b>20</b> in a lap for a shield.</p>'+controls(),'Resume',resume,true);
   return
  }
  const guide=state.tuning?'<p>Resume to tune <b>'+notes[state.tuning-1]+'</b> and '+(state.tuning===12?'open the universe':'light your sword')+'.</p>':state.player.jetpack?'<p>Steer through <b>6 blue rings</b>, then the big <b>gold ring</b>. '+heroName()+' handles the climb.</p>':state.jetpack.active?'<p>Run to the <b>blue launch pad</b>. The remaining gold rings will follow you into the sky.</p>':mission;

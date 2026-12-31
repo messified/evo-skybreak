@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createBike} from './bike.js';
 import {height} from './layout.js';
 import {boostPad,rushSide,trackLength,loopStart,loopEnd,roadFrame,roadPoint,ringDistances,trailLane,ambush,rails} from './rush.js';
 
@@ -82,7 +83,9 @@ function orient(q,f){
  // Heroes face +Z in their local space. Their local left points screen-right.
  q.setFromRotationMatrix(basis.makeBasis(f.right.clone().negate(),f.up,f.forward))
 }
-export function createSpeedway(scene,state,ringMat){
+export function createSpeedway(scene,state,ringMat,hand){
+ const bike=createBike(hand);
+ scene.add(bike.root,bike.cockpit);
  const road=new T.Group(),pad=new T.Group();scene.add(road,pad);
  const surface=paint(512,1024,deck);surface.wrapT=T.RepeatWrapping;
  const basic=(color,map=null)=>new T.MeshBasicMaterial({color,map,side:T.DoubleSide});
@@ -92,7 +95,7 @@ export function createSpeedway(scene,state,ringMat){
  board.scale.set(3.55,1.44,1);pad.add(board);
  const plate=new T.Mesh(new T.PlaneGeometry(2.96,3.5,8,10),booster);pad.add(plate);
  const shadow=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x031334,opacity:.6,transparent:true,side:T.DoubleSide}));
- shadow.scale.set(.81,.46,1);road.add(shadow);
+ shadow.scale.set(.57,1.35,1);road.add(shadow);
  const root=new T.Group();road.add(root);
  const rings=new T.InstancedMesh(new T.TorusGeometry(.72,.13,10,32),ringMat,ringDistances.length);
  rings.frustumCulled=false;road.add(rings);
@@ -157,12 +160,23 @@ export function createSpeedway(scene,state,ringMat){
   if(stage!==state.stage)setup();
   const r=state.rush,p=state.player;
   pad.visible=!r&&!p.jetpack;
-  board.position.y=entryY+2.18+(reduced?0:.13*sin(t*4));
+  board.position.y=entryY+2.55+(reduced?0:.13*sin(t*4));
   road.visible=!!r;
-  if(!r)return;
+  bike.cockpit.visible=false;
+  bike.root.visible=!!r||pad.visible;
+  if(!r){
+   if(pad.visible){
+    temp.position.set(start.x,entryY+.15,start.z);
+    temp.rotation.set(0,side*PI/2,0);
+    bike.position(temp,-.08,0,0)
+   }
+   return
+  }
   const frame=roadFrame(r.d,side);
   orient(hero.quaternion,frame);
-  hero.rotateX(.15);
+  const lean=r.lean*(reduced ? .28 : 1);
+  bike.position(hero,lean,r.d,min(1,r.burst*5));
+  hero.rotateZ(lean);
   shadow.position.copy(roadPoint(frame,r.lane,.033));
   orient(shadow.quaternion,frame);shadow.rotateX(-PI/2);
   if(cat){
@@ -196,29 +210,34 @@ export function createSpeedway(scene,state,ringMat){
    }
   })
  }
- return {draw}
+ function cockpit(cam,reduced){
+  bike.root.visible=false;
+  bike.cockpit.visible=true;
+  bike.view(cam,reduced?0:state.rush.lean,state.rush.speed)
+ }
+ return {draw,cockpit,setLook:bike.setLook}
 }
 
 export function rushCamera(cam,state,first,reduced){
   const side=rushSide(state.stage),r=state.rush,d=r.d,frame=roadFrame(d,side);
   const ease=smooth(d,0,13)*smooth(trackLength-d,0,19);
-  const follow=first?frame:roadFrame(d-7.6,side);
-  const eye=roadPoint(follow,first?r.lane:r.lane*.57,first?1.56:3.86);
-  if(!first&&d<7.6)eye.addScaledVector(follow.forward,d-7.6);
+  const follow=first?frame:roadFrame(d-6.3,side);
+  const eye=roadPoint(follow,first?r.lane:r.lane*.57,first?1.58:3.06);
+  if(!first&&d<6.3)eye.addScaledVector(follow.forward,d-6.3);
   const ahead=roadFrame(d+(first?6:4.6),side);
   const look=roadPoint(ahead,first?r.lane:r.lane*.32,first?1.23:1.1);
-  const runner=roadPoint(frame,r.lane,1.2);
-  if(!first)look.lerp(runner,.58*(1-smooth(cam.aspect,.52,1.18)));
+  const rider=roadPoint(frame,r.lane,1.2);
+  if(!first)look.lerp(rider,.58*(1-smooth(cam.aspect,.52,1.18)));
   // At the loop's vertical tangents the road normal, rather than world Y,
   // keeps the horizon continuous. Reduced motion uses a stationary side shot.
   const sideView=reduced||(!first&&state.laps%2===0);
   const remote=sideView?smooth(d,loopStart-42,loopStart-4)*(1-smooth(d,loopEnd+3,loopEnd+38)):0;
   const up=follow.up.clone();
   if(remote){
-   // Follow the runner while pulling away, then frame the entire loop.
-   // A direct interpolation to the loop center loses the runner on entry.
+   // Follow the rider while pulling away, then frame the entire loop.
+   // A direct interpolation to the loop center loses the rider on entry.
    const wide=smooth(d,loopStart-19,loopStart)*(1-smooth(d,loopEnd,loopEnd+18));
-   const focus=runner.clone().lerp(new V(0,22,126),wide);
+   const focus=rider.clone().lerp(new V(0,22,126),wide);
    const boom=focus.clone().add(new V(0,0,max(35,32/cam.aspect)));
    eye.lerp(boom,remote);
    look.lerp(focus,smooth(remote,0,.18));up.lerp(new V(0,1,0),remote)

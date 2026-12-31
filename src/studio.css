@@ -166,7 +166,14 @@ body[data-hero=scarlett] #studioTitle{font-size:clamp(20px,4.6vmin,42px)}
  box-shadow:inset 0 1px 2px #9bedff4d,0 3px 7px #020b263b
 }
 .focusTool svg{width:79%;height:79%}
-#closeView{left:clamp(6px,1.45vmin,16px)}
+#helmetView{
+ top:calc(clamp(6px,1.45vmin,16px) + clamp(38px,6.6vmin,50px) + 7px);
+ flex-direction:column;gap:1px;border-radius:13px;width:clamp(46px,7.5vmin,56px);
+ font-size:clamp(10px,1.6vmin,12px);line-height:1
+}
+#helmetView svg{height:52%}
+#helmetView[aria-pressed=true]{background:linear-gradient(#e0fcff,#58dcff);border-color:white;color:#081a39}
+#closeView,#helmetView{left:clamp(6px,1.45vmin,16px)}
 #catView{right:clamp(6px,1.45vmin,16px)}
 #closeView[aria-pressed=true] .plus{display:none}
 #catView[aria-pressed=true]{color:#311940;background:linear-gradient(#fff6b5,#ffbb56);border-color:#fff4b4}

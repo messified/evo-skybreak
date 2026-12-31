@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {helmetOn} from './helmet.js';
+import {helmetDrive} from './helmet.js';
 import {createHero} from './hero.js';
 import {createFitting,surface} from './fitting.js';
 import {createWings} from './wings.js';
@@ -50,12 +50,14 @@ export function createRenderer(canvas,state,campaign,view){
  let ground=createGround(scene,layout),terrain=layout.stage,previousLight=campaign.earned;
  function setLight(){
   const {sky}=stages[terrain];
+  hero.setEnvironment(stages[terrain]);
   scene.fog.color.set(terrain?sky[1]:0xb1e6ff);
   key.color.set(0xffebcd).lerp(new T.Color(sky[1]),terrain ? .29:0);
   rim.color.set(0x94edff).lerp(new T.Color(sky[0]),terrain ? .32:0)
  }
- setLight();
+ const helmet=helmetDrive();
  const hero=createHero();scene.add(hero.root);
+ setLight();
  const sword=createSword(scene,hero);
  const castShadow=createSunShadow(scene,renderer,hero.root);
  const pack=createJetpack(),prop=createJetpack();
@@ -85,7 +87,7 @@ export function createRenderer(canvas,state,campaign,view){
  const follower=createFollower();
  let angel=false,wings,cat,catShade;
  function setLook(look){
-  hero.setLook(look);
+  hero.setLook(look);speedway.setLook(look);
   angel=look.hero==='scarlett';
   if(angel&&!cat){
    wings=createWings(hero);
@@ -136,7 +138,7 @@ export function createRenderer(canvas,state,campaign,view){
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`});
- const speedway=createSpeedway(scene,state,ringMat);
+ const speedway=createSpeedway(scene,state,ringMat,hero.hand);
  const rings=state.pickups.map((r,i)=>{
   const root=new T.Group(),m=new T.Mesh(ringGeo,ringMat);root.add(m);scene.add(root);
   const glint=new T.Sprite(shiny);root.add(glint);glint.position.set(.52,.55,.14);
@@ -283,13 +285,14 @@ export function createRenderer(canvas,state,campaign,view){
   hero.root.rotation.y=cheer?Math.atan2(sin(p.angle),cos(p.angle))*Math.exp(-max(0,outro-turnAt)*7):p.angle;
   hero.root.rotation.x=cheer?0:p.pitch;
   hero.root.rotation.z=cheer?0:p.bank;
-  pack.root.visible=p.equipped||!!state.rush;
+  const riding=!!state.rush;
+  pack.root.visible=p.equipped&&!riding;
   if(pack.root.visible){
    attach=clamp(attach+dt*3.7);
    pack.root.scale.setScalar(512*(reduced.matches?1:1-(1-attach)**3+.12*sin(PI*attach)));
    pack.update(t,cheer?.48:p.thrust);
   }
-  prop.root.visible=!pack.root.visible;
+  prop.root.visible=!p.equipped&&!riding;
   if(prop.root.visible){
    const starter=state.pickups[0];
    prop.root.position.set(starter.x,starter.y+.145*sin(t*3),starter.z);
@@ -310,10 +313,12 @@ export function createRenderer(canvas,state,campaign,view){
   }
   sparks.rotation.z=t*.68;
   const ready=p.move<.02&&!p.air&&!p.cool&&!p.slash&&!state.points;
-  const pose={...p,dt,helmeted:helmetOn(state),reduced:reduced.matches,move:cheer?0:p.move,air:!cheer&&p.air,attack:p.cool>0&&!win?1-p.cool/p.period:0,hurt:p.hurt*2,victory:cheer,menu:!win&&ready};
+  const seal=helmet.step(state,dt,reduced.matches);
+  const pose={...p,dt,seal,riding,reduced:reduced.matches,move:cheer?0:p.move,air:!cheer&&p.air,attack:p.cool>0&&!win?1-p.cool/p.period:0,hurt:p.hurt*2,victory:cheer,menu:!win&&ready};
   hero.update(t,pose);
   if(angel){
-   wings.update(t,pose);
+   wings.root.visible=!riding;
+   if(!riding)wings.update(t,pose);
    const side=(first||cam.aspect<.96)&&!document.body.classList.contains('lefty')?-1:1;
    const leader=win?{...p,x:hero.root.position.x,y:hero.root.position.y,z:hero.root.position.z,vx:0,vz:0}:p;
    const pet=follower.step(t,dt,leader,cheer,reduced.matches,side,first?{yaw:view.yaw,aspect:cam.aspect}:null);
@@ -324,10 +329,10 @@ export function createRenderer(canvas,state,campaign,view){
    if(catShade.visible)catShade.move(pet.x,pet.z,1.16-pet.lift*.86)
   }
   const lit=win&&!reduced.matches?T.MathUtils.lerp(previousLight,campaign.earned,T.MathUtils.smoothstep(outro,.06,.67)):campaign.earned;
-  sword.equip(t,p,!!state.done,lit);
+  sword.equip(t,p,!!state.done,lit,riding);
   shadowHero.visible=!state.rush&&hypot(x,z)<25.8&&p.h<5;
   if(shadowHero.visible)shadowHero.move(x,z,max(.95,1.88-p.h*.26));
-  castShadow(p,quality);
+  castShadow(p,quality,riding);
   ringMat.uniforms.time.value=reduced.matches?0:t;
   detail.draw(dt,t,p,reduced.matches);
   shield(t,p,win||first,reduced.matches);
@@ -418,7 +423,20 @@ export function createRenderer(canvas,state,campaign,view){
    }
   }
   const wide=state.rush&&rushCamera(cam,state,first,reduced.matches);
-  const strike=sword.closeUp(cam,p,!!state.done,reduced.matches,first&&!wide,t);
+  // Ease closer during assembly on the straight, without changing the
+  // rider's velocity, course, or the player's first-person aiming axes.
+  if(state.rush&&!first&&!wide&&seal>0&&seal<1&&!reduced.matches){
+   const focus=sin(PI*seal)**2;
+   point.set(p.x,p.y+1.42,p.z);
+   cam.position.lerp(point,.31*focus);
+   const aimed=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(cam.position,point,cam.up));
+   cam.quaternion.slerp(aimed,focus*.87)
+  }
+  const strike=sword.closeUp(cam,p,!!state.done,reduced.matches,first&&!wide&&!riding,t);
+  if(riding&&first&&!wide){
+   hero.root.visible=false;
+   speedway.cockpit(cam,reduced.matches)
+  }
   if(angel){
    cat.root.visible=strike<.35&&(!first||cat.root.position.distanceTo(cam.position)>1.2);
    if(!cat.root.visible)catShade.visible=false
@@ -470,7 +488,7 @@ export function createRenderer(canvas,state,campaign,view){
     {opacity:0,translate:reduced.matches?'0':'0 -32px'}],{duration:810}).onfinish=()=>badge.remove()
  }
  let fitting;
- return {draw,inspect,showPitch,
+ return {draw,inspect,showPitch,get seal(){return helmet.progress},
   setLook,
   preview(canvas,look,angle,t,dt,view,wave){
    fitting??=createFitting(renderer,campaign,reduced);
@@ -478,6 +496,7 @@ export function createRenderer(canvas,state,campaign,view){
   },
   endPreview(){fitting?.endPreview()},
   reset(recovered=false){
+   helmet.reset(state,recovered);
    document.querySelectorAll('.alienTone').forEach(b=>b.remove());
    if(terrain!==layout.stage){
     ground.dispose();terrain=layout.stage;ground=createGround(scene,layout);setLight();

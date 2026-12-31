@@ -60,6 +60,7 @@
    <div class="turnArea">
     <canvas id="turntable" aria-label="EVO in your chosen colors. Drag to turn."></canvas>
     <button id="closeView" class="focusTool" aria-label="Zoom in" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/><path class="plus" d="M10 7v6"/></svg></button>
+    <button id="helmetView" class="focusTool" aria-pressed="false" title="Preview flight helmet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3l-3 6-6 2-6-2z"/><path d="m3 10 9 1 9-1-2 5-7 2-7-2z" fill="currentColor" stroke-width="1"/></svg>Helmet</button>
     <button id="catView" class="focusTool" aria-label="See Charlie up close" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><path d="M5 17Q6 14 9 11Q12 8 15 11Q18 14 19 17Q20 22 15 21Q12 20 9 21Q4 22 5 17Z"/><ellipse cx="4" cy="10" rx="2.3" ry="3.1" transform="rotate(-22 4 10)"/><ellipse cx="9" cy="5.5" rx="2.2" ry="3.3"/><ellipse cx="15" cy="5.5" rx="2.2" ry="3.3"/><ellipse cx="20" cy="10" rx="2.3" ry="3.1" transform="rotate(22 20 10)"/></g></svg></button>
     <span id="catLabel" hidden>Charlie</span>
    </div>
@@ -91,7 +92,10 @@
  <svg viewBox="0 0 1000 500" preserveAspectRatio="none" fill="none">
   <defs>
    <linearGradient id="lensEdge" x2="0" y2="1">
-    <stop stop-color="#09264e"/><stop offset=".5" stop-color="#264567"/><stop offset="1" stop-color="#030e22"/>
+    <stop stop-color="#30425d"/><stop offset=".026" stop-color="#eaf8ff"/>
+    <stop offset=".27" stop-color="#819bb6"/><stop offset=".47" stop-color="#fff"/>
+    <stop offset=".5" stop-color="#172439"/><stop offset=".87" stop-color="#adbdcd"/>
+    <stop offset=".976" stop-color="#edfaff"/><stop offset="1" stop-color="#243552"/>
    </linearGradient>
    <g id="rim">
     <path fill="url(#lensEdge)" d="M0 0H465L442 8H188L90 15Q16 20 13 86L9 160L5 206V303L10 355L16 417Q24 475 88 479L276 488L310 500H0Z"/>

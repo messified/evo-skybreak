@@ -1,4 +1,5 @@
 import {parts,colorsFor,cleanLook,loadLook,saveLook,shuffleLook,names,loadHero,saveHero} from './looks.js';
+import {advanceSeal} from './helmet.js';
 
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 const $=id=>document.getElementById(id);
@@ -11,7 +12,12 @@ export function createStudio(display,setMode,campaign){
  const studio=$('studio'),canvas=$('turntable'),swatches=$('swatches');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let hero=loadHero(),draft,part,angle,target,clock,pointer,last=0;
- let focus='both',waveUntil=0;
+ let focus='both',waveUntil=0,seal=0;
+ const helmet=$('helmetView');
+ helmet.onclick=()=>{
+  selected(helmet,helmet.getAttribute('aria-pressed')!=='true');
+  last=0
+ };
  const outfits={evo:loadLook(),scarlett:loadLook(undefined,'scarlett')};
  let saved=outfits[hero],palettes=colorsFor(hero);
  const cover=$('cover');
@@ -78,6 +84,8 @@ export function createStudio(display,setMode,campaign){
  function focusOn(next){
   focus=next;waveUntil=0;
   const kitty=focus==='cat';
+  helmet.hidden=kitty;
+  if(kitty){seal=0;selected(helmet,false)}
   $('catLabel').hidden=focus!=='cat';
   selected($('closeView'),focus!=='both');
   selected($('catView'),focus==='cat');
@@ -95,6 +103,7 @@ export function createStudio(display,setMode,campaign){
  $('catView').onclick=()=>focusOn(focus==='cat'?'both':'cat');
  function select(key){
   part=key;
+  if(key==='hair'||key==='glasses'||key==='skin')selected(helmet,false);
   tabs.forEach(tab=>selected(tab,tab.dataset.part===key));
   swatches.replaceChildren();
   palettes[key].forEach((entry,index)=>{
@@ -137,18 +146,21 @@ export function createStudio(display,setMode,campaign){
   if(now>=waveUntil)waveUntil=0;
   clock+=dt;
   angle+=(target-angle)*(pointer||reduced.matches?1:1-Math.exp(-dt*16));
-  display.preview(canvas,{...draft,hero},angle,reduced.matches?0:clock,dt,focus,!!waveUntil)
+  const closed=helmet.getAttribute('aria-pressed')==='true';
+  seal=advanceSeal(seal,closed,dt,reduced.matches);
+  display.preview(canvas,{...draft,hero,seal},angle,reduced.matches?0:clock,dt,focus,!!waveUntil)
  }
 
  $('customize').onclick=()=>{
-  draft={...saved};angle=target=-.18;last=clock=0;
+  draft={...saved};angle=target=-.18;last=clock=seal=0;
+  selected(helmet,false);
   setMode('studio');studio.hidden=false;
   focusOn('both');select('armor');frame(performance.now());
   $('cancelLook').focus({preventScroll:true})
  };
  $('saveLook').onclick=()=>close(true);
  $('cancelLook').onclick=()=>close(false);
- $('resetLook').onclick=()=>{draft=cleanLook();focusOn('both');update()};
+ $('resetLook').onclick=()=>{draft=cleanLook();selected(helmet,false);focusOn('both');update()};
  $('mixLook').onclick=()=>{draft=shuffleLook(Math.random,hero);if(focus==='cat')focusOn('both');update()};
  for(const button of tabs)button.onclick=()=>select(button.dataset.part);
  picker.oninput=picker.onchange=()=>{draft[part]=parseInt(picker.value.slice(1),16);update()};

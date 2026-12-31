@@ -22,7 +22,9 @@ function savedLap(r,stage,bonus){
  const pad=boostPad(stage);
  if(!Number.isFinite(fromX)||!Number.isFinite(fromZ)||Math.hypot(fromX-pad.x,fromZ-pad.z)>1.5)return null;
  if(next!==ringDistances.filter(at=>at<=d+.55).length)return null;
- return {d,lane,speed,chain,peak,collected,next,burst,targets:[...targets],fromX,fromZ,brake:0}
+ const lean=r.lean??0;
+ if(!range(lean,-.5,.5))return null;
+ return {d,lane,lean,speed,chain,peak,collected,next,burst,targets:[...targets],fromX,fromZ,brake:0}
 }
 
 // Keep only durable game data. No input events, shots, target references,

@@ -176,7 +176,7 @@ export function createFitting(renderer,campaign,reduced){
   model.setLook(look);
   model.root.position.set(angel&&view!=='portrait'&&!face?-.13:0,0,0);
   model.root.rotation.set(cover?-.035:0,cover?-.27:angle,cover?.085:0,'YXZ');
-  const pose={dt,reduced:reduced.matches,jetpack:cover,attack:cover?.45:0,thrust:cover?.7:0};
+  const pose={dt,seal:look.seal??0,reduced:reduced.matches,jetpack:cover,attack:cover?.45:0,thrust:cover?.7:0};
   model.update(t,pose);
   wings.root.visible=angel;
   if(angel)wings.update(t,pose);
